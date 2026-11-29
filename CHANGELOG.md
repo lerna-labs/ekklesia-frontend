@@ -1,5 +1,24 @@
 # ekklesia-frontend
 
+## 1.1.0
+
+### Minor Changes
+
+- 006abe6: Results for a closed ballot from the earlier off-chain voting flow now show an "Archived result" notice. It says voting is closed, and the tally was counted off chain and not recorded on chain. It replaces the in-progress and Hydra-final wording. The proposals page status line for such a ballot says the same. Such a ballot no longer shows the PROVISIONAL badge on the proposals page or the results page, and no longer lists an "On-Chain Results: Pending" row.
+- 36b7d0f: The app now calls the API at `/api` and the health check at `/health` on the page's own origin, and the Vite dev server proxies both to the backend (`DEV_BACKEND_URL`, default `http://localhost:3000`). The wallet signer types, default type, multisig switch and network ID are read at run time from `GET /api/v1/config` (`drep`, `stake` and `pool`, `stake` as the default and multisig on when the backend omits `walletSigner`). The login dialog no longer offers the payment key outside multisig mode, and in multisig mode it offers the payment, stake and DRep keys. The `VITE_API_URL`, `VITE_SERVER_STATUS`, `VITE_NETWORK_ID` and `VITE_WALLETSIGNER_*` build variables are removed, and the staging preprod build needs only `VITE_APP_URL`.
+
+### Patch Changes
+
+- 618f4a6: Add component testing with `@testing-library/svelte` and jsdom, including a shared stub for `$app/stores` and `$app/navigation`. No runtime code or shipped artifact changes.
+- 2ffb553: The Votes popover on proposal cards and the proposal table no longer shows "n/0 (0.00%)" or a zero Total Voting Power when a ballot's total voter count or total voting power is not a positive number (0 or absent). For a missing total it omits that total, its percentage and its donut, and still shows the vote count or the active voting power.
+- 2800f2e: Update `devalue` from 5.9.2 to 5.9.4 and `markdown-it` from 14.3.0 to 14.3.2 (declared range now `^14.3.1`), and the `brace-expansion` 1.x dev dependency from 1.1.18 to 1.1.21. This closes GHSA-j22f-vq7h-c4qm, GHSA-mcm9-63f2-9j32, GHSA-x5rw-q4pp-hg5g, GHSA-hx4r-w6wj-j8fg, GHSA-4q55-j62x-fr9h, GHSA-wf3x-273g-mvxv, GHSA-253c-mchw-3w2r and GHSA-q2hr-2g5m-vwhr.
+- aab3e22: Update `markdown-it` from 14.3.2 to 14.3.3, and the dev dependencies `vite` from 6.4.3 to 6.4.5 and `vitest` from 4.1.11 to 4.1.12 (with the `@vitest/*` packages it pins). This closes GHSA-gfr2-rv44-r23c, GHSA-vfgh-jcmw-g37q, GHSA-587h-7wmj-h5pm, GHSA-698v-4r3x-3vcv, GHSA-r825-w8mm-5pxw, GHSA-rq7h-c2jc-7f22, GHSA-9jrq-w75r-8gcw, GHSA-qxg6-89mg-rqv8 and GHSA-xp26-3454-mjgp.
+- 509dedc: Update the `postcss-selector-parser` development dependency to 6.1.5 across the lockfile, closing GHSA-rj75-hqrm-r3gf. `@tailwindcss/typography` pins 6.0.10 exactly, so `package.json` gains an override scoped to that package.
+- bcefdd0: Update the `source-map-js` development dependency from 1.2.1 to 1.2.2, closing GHSA-68fv-2mgg-jv7q.
+- 595eef0: Update the `@sveltejs/kit` development dependency from 2.70.3 to 2.70.4, closing GHSA-mw6w-2fmv-pvw3 and GHSA-rqp5-r3wg-vg35, and `@sveltejs/adapter-static` from 3.0.10 to 3.0.11, closing GHSA-jf9x-2fg2-hx4w.
+- 69161a7: Upgrade the `vitest` dev dependency from 3.2.7 to 4.1.11, which also moves `@vitest/mocker` to 4.1.11 and closes GHSA-82fw-gwwq-j7x9. No runtime code or shipped artifact changes.
+- de50977: The production release build now reads its page URL, name, title and Twitter handle from the `production` environment, so the published tarball carries absolute `og:url`, `twitter:url` and OG image tags and the production title. The build fails early if the page URL is missing.
+
 ## 1.0.2
 
 ### Patch Changes
