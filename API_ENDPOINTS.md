@@ -31,10 +31,10 @@ Used by `src/routes/+page.js`, `src/routes/ballots/+page.js`.
 
 Unified detail; dispatcher resolves legacy + Hydra ballots through a
 single call. Response wraps the payload in `{ data }`. For Hydra
-ballots the `hydra` sub-object includes `endpoint`, `headId`,
-`headStatus`, `ballotCid`, `instancePolicyId`, `prepareTxHash`, and
-(best-effort) live `headInfo` / `ballot` enrichment from the
-instance.
+ballots the `hydra` sub-object includes `headId`, `headStatus`,
+`ballotCid`, `instancePolicyId`, `prepareTxHash`,
+`prepareTxSubmittedAt`, and (best-effort) live `headInfo` / `ballot`
+enrichment from the instance.
 
 Used by `src/routes/ballots/[ballotId]/+page.js`,
 `src/routes/ballots/[ballotId]/proposals/+page.js`,

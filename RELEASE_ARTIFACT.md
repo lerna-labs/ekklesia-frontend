@@ -1,6 +1,6 @@
 # Release Artifact Decision
 
-This app builds into a static site via `adapter-static`. Until now there was no Dockerfile, no host config, and no defined release artifact in this repo — this document records the decision so a publish workflow can be wired up on top of it later.
+This app builds into a static site via `adapter-static`. Until now there was no Dockerfile, no host config, and no defined release artifact in this repo — this document records the decision that the publish workflows build on.
 
 ## Decision
 
@@ -10,12 +10,10 @@ A container image was considered and rejected for now — there's no host in thi
 
 ## Which builds ship
 
-- **Production** (`npm run build`) is the only build that produces a versioned release artifact, and only on a version bump landing on `main`.
-- **Preprod/staging** builds run when those branches update, for preview purposes — they are not packaged as release artifacts.
+- **Production** is packaged by `.github/workflows/publish.yml` when a signed `v*` release tag (not a prerelease tag) is pushed for a commit on `main`. It builds two flavors, `npm run build` from the `production` environment and `npm run build:intersect` from the `production-intersect` environment, and attaches `ekklesia-frontend-<version>.tgz` and `ekklesia-frontend-intersect-<version>.tgz` to the GitHub Release for the tag.
+- **Preprod** is packaged by `.github/workflows/staging-rc.yml` on every push to `staging`, unless `staging` already has the same tree as `main`. It runs `npm run build:preprod` once per environment, `preprod` and `preprod-intersect`, and attaches `ekklesia-frontend-preprod.tgz` and `ekklesia-frontend-preprod-intersect.tgz` to the rolling `preprod` prerelease, which is deleted and recreated on each run, so the asset URLs stay the same.
 
-## Out of scope here
-
-Wiring the actual publish workflow (tagging a release, building, packaging the tarball, attaching it to the GitHub release) is separate follow-up work, not covered by this decision doc.
+Each tarball holds the built static output and the repository `LICENSE`. A build stops if the environment has no `VITE_APP_URL`.
 
 ## Node version
 
