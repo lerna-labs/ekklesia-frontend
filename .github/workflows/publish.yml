@@ -1,10 +1,11 @@
 name: Publish release artifact
 
-# Builds the production bundle on a version tag and attaches it to the GitHub
-# Release. Runs only on a version tag (never on a plain push to main), so a
-# release publishes exactly once. "!v*-*" excludes prerelease tags. The tag is
-# created by the maintainer, never by automation, and the first job refuses to
-# continue unless it is a signed annotated tag that GitHub verifies.
+# Builds the production and production-intersect bundles, one per environment,
+# on a version tag and attaches both to the GitHub Release. Runs only on a
+# version tag (never on a plain push to main), so a release publishes exactly
+# once. "!v*-*" excludes prerelease tags. The tag is created by the maintainer,
+# never by automation, and the first job refuses to continue unless it is a
+# signed annotated tag that GitHub verifies.
 on:
   push:
     tags: [ "v*", "!v*-*" ]
@@ -25,10 +26,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/verify-release-tag.sh "$GITHUB_REF_NAME"
 
-  publish:
-    environment: production
+  build:
+    name: build (${{ matrix.environment }})
+    environment: ${{ matrix.environment }}
     needs: verify
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - environment: production
+            script: build
+            dir: production
+            asset: ekklesia-frontend
+          - environment: production-intersect
+            script: build:intersect
+            dir: intersect.production
+            asset: ekklesia-frontend-intersect
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,25 +60,52 @@ jobs:
           VITE_APP_URL: ${{ vars.VITE_APP_URL }}
         run: |
           if [ -z "$VITE_APP_URL" ]; then
-            echo "::error::Missing required frontend variable in the 'production' environment: VITE_APP_URL"
+            echo "::error::Missing required frontend variable in the '${{ matrix.environment }}' environment: VITE_APP_URL"
             exit 1
           fi
 
-      - name: Build (production)
+      - name: Build (${{ matrix.environment }})
+        # A variable unset in the environment arrives as an empty string, which
+        # branding.js, brand-build-output.js and content.js treat as unset, so
+        # their defaults stay in force.
         env:
-          VITE_APP_URL: ${{ vars.VITE_APP_URL }}
           VITE_APP_NAME: ${{ vars.VITE_APP_NAME }}
           VITE_APP_TITLE: ${{ vars.VITE_APP_TITLE }}
+          VITE_APP_DESCRIPTION: ${{ vars.VITE_APP_DESCRIPTION }}
+          VITE_APP_URL: ${{ vars.VITE_APP_URL }}
+          VITE_APP_OG_IMAGE: ${{ vars.VITE_APP_OG_IMAGE }}
           VITE_APP_TWITTER_HANDLE: ${{ vars.VITE_APP_TWITTER_HANDLE }}
-        run: npm run build
+          VITE_APP_CONTENT: ${{ vars.VITE_APP_CONTENT }}
+        run: npm run ${{ matrix.script }}
 
       - name: Package tarball
-        id: pkg
         run: |
           version="${GITHUB_REF_NAME#v}"
-          asset="ekklesia-frontend-${version}.tgz"
-          tar -czf "$asset" -C build/production . -C "$GITHUB_WORKSPACE" LICENSE
-          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          mkdir -p dist-release
+          tar -czf "dist-release/${{ matrix.asset }}-${version}.tgz" -C build/${{ matrix.dir }} . -C "$GITHUB_WORKSPACE" LICENSE
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.environment }}
+          path: dist-release
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    # A single job owns the release so the per-flavor builds cannot overwrite
+    # each other's upload.
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist-release
+          merge-multiple: true
 
       - uses: actions/create-github-app-token@v3
         id: app-token
@@ -72,7 +113,7 @@ jobs:
           client-id: ${{ vars.RELEASE_MANAGER_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_MANAGER_APP_PRIVATE_KEY }}
 
-      - name: Create GitHub Release with the production tarball
+      - name: Create GitHub Release with the production tarballs
         # Attributed to the Release Manager App. Notes are the CHANGELOG section
         # for this version.
         env:
@@ -88,4 +129,5 @@ jobs:
             --verify-tag \
             --title "${GITHUB_REF_NAME}" \
             --notes "${notes:-Release ${GITHUB_REF_NAME}}" \
-            "${{ steps.pkg.outputs.asset }}"
+            "dist-release/ekklesia-frontend-${version}.tgz" \
+            "dist-release/ekklesia-frontend-intersect-${version}.tgz"
