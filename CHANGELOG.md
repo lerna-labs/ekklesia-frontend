@@ -1,5 +1,16 @@
 # ekklesia-frontend
 
+## 1.2.0
+
+### Minor Changes
+
+- d71f686: Move the frontend build from SvelteKit 2 to SvelteKit 3.4.1, with `@sveltejs/adapter-static` 4.0.1, `@sveltejs/vite-plugin-svelte` 7.3.2 and Vite 8.4.0, closing GHSA-27mw-82g8-phjj, GHSA-pfhg-q3qv-9q6r, GHSA-6cf5-gc4q-fm3x and GHSA-3r8g-jcqq-3p5j. The SvelteKit options now live in `vite.config.js`, page state comes from `$app/state`, and building the app requires Node 22.17 or later.
+
+### Patch Changes
+
+- 05f76db: The production release tarball and the staging release candidate tarballs now include the repository `LICENSE` at their top level.
+- 8cb666a: The production release now also builds the Intersect-branded frontend from the `production-intersect` environment and attaches it to the release as `ekklesia-frontend-intersect-<version>.tgz`, next to the unchanged `ekklesia-frontend-<version>.tgz`.
+
 ## 1.1.0
 
 ### Minor Changes
