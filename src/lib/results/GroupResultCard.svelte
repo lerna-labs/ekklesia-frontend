@@ -4,6 +4,7 @@
   import RankedGroupResult from './RankedGroupResult.svelte';
   import LikertGroupResult from './LikertGroupResult.svelte';
   import WeightedGroupResult from './WeightedGroupResult.svelte';
+  import YesNoAbstainGroupResult from './YesNoAbstainGroupResult.svelte';
   import MethodTallyCard from './MethodTallyCard.svelte';
 
   /**
@@ -31,7 +32,11 @@
   const voteType = $derived(String(proposal?.voteType ?? 'default').toLowerCase());
 </script>
 
-{#if isFinal}
+{#if voteType === 'yes-no-abstain'}
+  <!-- Every stage reads the backend's yesNoAbstain extension (counts and
+       power), so this routes ahead of the final-tally branch. -->
+  <YesNoAbstainGroupResult {group} {ballot} {proposal} {result} />
+{:else if isFinal}
   <MethodTallyCard {group} {ballot} {proposal} {result} />
 {:else if voteType === 'scale' || voteType === 'range'}
   <ScaleGroupResult {group} {ballot} {proposal} {result} />

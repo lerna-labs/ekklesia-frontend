@@ -1,6 +1,11 @@
 <script>
   import { loggedIn, user } from '$stores/sessionManager.js';
-  import { acceptedCredentialsOf, credentialLabel, voterCredentialFromId } from '$lib/utils.js';
+  import {
+    acceptedCredentialsOf,
+    credentialLabel,
+    isNetworkMismatch,
+    voterCredentialFromId,
+  } from '$lib/utils.js';
   import { UserX, TriangleAlert } from 'lucide-svelte';
 
   /**
@@ -21,6 +26,9 @@
       voterCredential != null &&
       !acceptedCredentials.includes(voterCredential),
   );
+  const networkMismatch = $derived(
+    hasTypeMismatch && isNetworkMismatch(acceptedCredentials, voterCredential),
+  );
   const notValidated = $derived($loggedIn && ballot?.voterValidated === false);
   const show = $derived(hasTypeMismatch || notValidated);
 </script>
@@ -39,10 +47,17 @@
     </div>
     <div class="flex-1">
       <div class="font-semibold">
-        {hasTypeMismatch ? 'Wrong credential type' : 'Not eligible to vote'}
+        {networkMismatch
+          ? 'Ballot not set up for this network'
+          : hasTypeMismatch
+            ? 'Wrong credential type'
+            : 'Not eligible to vote'}
       </div>
       <p class="mt-1">
-        {#if hasTypeMismatch}
+        {#if networkMismatch}
+          This ballot is not set up for the network you are connected to, so vote options on each
+          proposal are read-only.
+        {:else if hasTypeMismatch}
           This ballot accepts
           {#each acceptedCredentials as k, i}
             <span class="font-semibold">{credentialLabel(k)}</span
