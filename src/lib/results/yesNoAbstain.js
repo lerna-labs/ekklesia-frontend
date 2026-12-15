@@ -80,21 +80,27 @@ function percentText(p) {
 }
 
 /**
- * One-line statement of the rule behind a verdict, or null without a valid
- * threshold. `subject` is the thing being measured: 'Yes' for the
- * yes-no-abstain method, an option label for a choice question.
+ * One-line statement of the share the verdict was decided on and the rule it
+ * was held to, or null without a valid threshold. `share` is the backend's
+ * share on its basis, as a fraction (0 to 1), or null when nobody took a
+ * side. `subject` is the thing measured: 'Yes' for the yes-no-abstain method,
+ * an option label for a choice question.
  * @param {Threshold | null | undefined} threshold
  * @param {'votingPower' | 'count'} basis
  * @param {{ kind: 'yes-no-abstain' } | { kind: 'choice', label: string }} subject
+ * @param {number | null | undefined} share
  */
-export function thresholdRule(threshold, basis, subject) {
+export function thresholdRule(threshold, basis, subject, share) {
   const p = thresholdPercent(threshold);
   if (p === null) return null;
   const unit = basis === 'votingPower' ? 'voting power' : 'votes';
-  if (subject.kind === 'choice') {
-    return `${subject.label} above ${percentText(p)} of ${unit} cast for an option, Abstain not counted.`;
+  const name = subject.kind === 'choice' ? subject.label : 'Yes';
+  const of = subject.kind === 'choice' ? `${unit} cast for an option` : `Yes and No ${unit}`;
+  const rule = `threshold: above ${percentText(p)}, Abstain not counted`;
+  if (share === null || share === undefined || !Number.isFinite(Number(share))) {
+    return `${name}: no one took a side (${rule}).`;
   }
-  return `Yes above ${percentText(p)} of Yes and No ${unit}, Abstain not counted.`;
+  return `${name}: ${(Number(share) * 100).toFixed(1)}% of ${of} (${rule}).`;
 }
 
 /**
@@ -152,5 +158,25 @@ export function answeredTotals(yesNoAbstain) {
   return {
     voters: num(yesNoAbstain?.answered?.count),
     power: num(yesNoAbstain?.answered?.votingPower),
+  };
+}
+
+/**
+ * Voters (and their voting power) who answered at least one option. The
+ * backend's `answered` also includes whole-question abstainers, so those are
+ * taken out; `declined` is the whole-question abstainers.
+ * @param {{ answered?: object, questionAbstain?: object } | null | undefined} yesNoAbstain
+ */
+export function answeredBreakdown(yesNoAbstain) {
+  const part = (key) => {
+    const total = num(yesNoAbstain?.answered?.[key]);
+    const declined = num(yesNoAbstain?.questionAbstain?.[key]);
+    return { answeredOptions: Math.max(0, total - declined), declined };
+  };
+  const c = part('count');
+  const v = part('votingPower');
+  return {
+    answeredOptions: { count: c.answeredOptions, votingPower: v.answeredOptions },
+    declined: { count: c.declined, votingPower: v.declined },
   };
 }

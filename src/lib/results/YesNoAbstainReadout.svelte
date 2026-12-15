@@ -22,7 +22,9 @@
   const state = $derived(threshold ? verdictState(option?.thresholdReached) : null);
   const label = $derived(verdictLabel(state));
   const marker = $derived(markerPercent(threshold, basis, dimension));
-  const rule = $derived(thresholdRule(threshold, basis, { kind: 'yes-no-abstain' }));
+  const rule = $derived(
+    thresholdRule(threshold, basis, { kind: 'yes-no-abstain' }, option?.yesShare?.[basis]),
+  );
 
   const amount = (v) => (power ? lovelaceToAdaCompact(v) : String(v));
   const pct = (share) => formatPercent(share * 100, 0);

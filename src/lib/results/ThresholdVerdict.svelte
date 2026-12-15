@@ -4,14 +4,19 @@
   /**
    * Verdict chip and rule line for one option of a choice question.
    * `thresholdResult` is the backend's group-level object and `entry` is its
-   * `options` entry for the option; the verdict is the backend's and is not
-   * recomputed here.
+   * `options` entry for the option; the verdict and the share it was decided on are
+   * the backend's and are not recomputed here.
    */
   let { entry, thresholdResult, label } = $props();
 
   const state = $derived(entry ? verdictState(entry.thresholdReached) : null);
   const rule = $derived(
-    thresholdRule(thresholdResult?.threshold, thresholdResult?.basis, { kind: 'choice', label }),
+    thresholdRule(
+      thresholdResult?.threshold,
+      thresholdResult?.basis,
+      { kind: 'choice', label },
+      entry?.share?.[thresholdResult?.basis],
+    ),
   );
 </script>
 

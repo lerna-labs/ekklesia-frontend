@@ -1,7 +1,7 @@
 <script>
   import GroupCardShell from './GroupCardShell.svelte';
   import YesNoAbstainReadout from './YesNoAbstainReadout.svelte';
-  import { sortedOptions } from './yesNoAbstain.js';
+  import { sortedOptions, answeredBreakdown } from './yesNoAbstain.js';
   import { lovelaceToAda } from '$lib/utils.js';
 
   /**
@@ -17,7 +17,7 @@
   const hasWeight = $derived(!!ballot?.voteWeighted);
   const basis = $derived(data?.basis === 'votingPower' ? 'votingPower' : 'count');
   const threshold = $derived(data?.threshold ?? null);
-  const questionAbstain = $derived(data?.questionAbstain ?? null);
+  const breakdown = $derived(answeredBreakdown(data));
 
   // The toggle starts on the basis the verdict is computed on.
   let chosenDimension = $state(null);
@@ -35,21 +35,21 @@
     {#if hasVotes}
       <div class="flex flex-col justify-center gap-1 text-xs text-muted-foreground md:h-full">
         <div>
-          <span class="font-mono tabular-nums">{data?.answered?.count ?? 0}</span>
-          voter{(data?.answered?.count ?? 0) === 1 ? '' : 's'} answered
+          <span class="font-mono tabular-nums">{breakdown.answeredOptions.count}</span>
+          voter{breakdown.answeredOptions.count === 1 ? '' : 's'} answered at least one option
         </div>
         {#if hasWeight}
           <div class="font-mono tabular-nums">
-            {lovelaceToAda(data?.answered?.votingPower ?? 0)} voting power
+            {lovelaceToAda(breakdown.answeredOptions.votingPower)} voting power
           </div>
         {/if}
-        {#if (questionAbstain?.count ?? 0) > 0}
+        {#if breakdown.declined.count > 0}
           <div>
-            <span class="font-mono tabular-nums">{questionAbstain.count}</span>
+            <span class="font-mono tabular-nums">{breakdown.declined.count}</span>
             declined the whole question
             {#if hasWeight}
               <span class="font-mono tabular-nums">
-                ({lovelaceToAda(questionAbstain.votingPower ?? 0)})
+                ({lovelaceToAda(breakdown.declined.votingPower)} voting power)
               </span>
             {/if}
           </div>

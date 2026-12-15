@@ -9,6 +9,7 @@ import {
   sortedOptions,
   thresholdOptionFor,
   answeredTotals,
+  answeredBreakdown,
 } from './yesNoAbstain.js';
 
 const opt = (id, yes, no, abstain, extra = {}) => ({
@@ -94,30 +95,41 @@ describe('verdict', () => {
 });
 
 describe('threshold wording', () => {
-  it('words the yes-no-abstain rule per basis', () => {
+  it('words the yes-no-abstain rule with the share and the basis', () => {
     const t = { numerator: 1, denominator: 2 };
-    expect(thresholdRule(t, 'count', { kind: 'yes-no-abstain' })).toBe(
-      'Yes above 50% of Yes and No votes, Abstain not counted.',
+    expect(thresholdRule(t, 'count', { kind: 'yes-no-abstain' }, 0.625)).toBe(
+      'Yes: 62.5% of Yes and No votes (threshold: above 50%, Abstain not counted).',
     );
-    expect(thresholdRule(t, 'votingPower', { kind: 'yes-no-abstain' })).toBe(
-      'Yes above 50% of Yes and No voting power, Abstain not counted.',
+    expect(thresholdRule(t, 'votingPower', { kind: 'yes-no-abstain' }, 0.4)).toBe(
+      'Yes: 40.0% of Yes and No voting power (threshold: above 50%, Abstain not counted).',
     );
   });
 
-  it('words the choice rule with the option label and rounds to two places', () => {
+  it('words the choice rule with the option label and the share', () => {
     expect(
-      thresholdRule({ numerator: 2, denominator: 3 }, 'votingPower', {
-        kind: 'choice',
-        label: 'Yes',
-      }),
-    ).toBe('Yes above 66.67% of voting power cast for an option, Abstain not counted.');
+      thresholdRule(
+        { numerator: 2, denominator: 3 },
+        'votingPower',
+        { kind: 'choice', label: 'Yes' },
+        4 / 7,
+      ),
+    ).toBe(
+      'Yes: 57.1% of voting power cast for an option (threshold: above 66.67%, Abstain not counted).',
+    );
     expect(
-      thresholdRule({ numerator: 1, denominator: 2 }, 'count', { kind: 'choice', label: 'B' }),
-    ).toBe('B above 50% of votes cast for an option, Abstain not counted.');
+      thresholdRule({ numerator: 1, denominator: 2 }, 'count', { kind: 'choice', label: 'B' }, 1),
+    ).toBe('B: 100.0% of votes cast for an option (threshold: above 50%, Abstain not counted).');
+  });
+
+  it('says no one took a side when the share is null or absent', () => {
+    const t = { numerator: 1, denominator: 2 };
+    const want = 'B: no one took a side (threshold: above 50%, Abstain not counted).';
+    expect(thresholdRule(t, 'count', { kind: 'choice', label: 'B' }, null)).toBe(want);
+    expect(thresholdRule(t, 'count', { kind: 'choice', label: 'B' })).toBe(want);
   });
 
   it('has no rule without a valid threshold', () => {
-    expect(thresholdRule(null, 'count', { kind: 'yes-no-abstain' })).toBeNull();
+    expect(thresholdRule(null, 'count', { kind: 'yes-no-abstain' }, 0.5)).toBeNull();
   });
 
   it('draws the marker only on the basis dimension', () => {
@@ -192,5 +204,26 @@ describe('answeredTotals', () => {
       power: 9_000_000,
     });
     expect(answeredTotals(null)).toEqual({ voters: 0, power: 0 });
+  });
+});
+
+describe('answeredBreakdown', () => {
+  it('takes whole-question abstainers out of the answered total', () => {
+    const data = {
+      answered: { count: 5, votingPower: 9_000_000 },
+      questionAbstain: { count: 2, votingPower: 4_000_000 },
+    };
+    expect(answeredBreakdown(data)).toEqual({
+      answeredOptions: { count: 3, votingPower: 5_000_000 },
+      declined: { count: 2, votingPower: 4_000_000 },
+    });
+  });
+
+  it('is zero without data and never negative', () => {
+    expect(answeredBreakdown(null).answeredOptions).toEqual({ count: 0, votingPower: 0 });
+    expect(
+      answeredBreakdown({ answered: { count: 1 }, questionAbstain: { count: 3 } }).answeredOptions
+        .count,
+    ).toBe(0);
   });
 });
