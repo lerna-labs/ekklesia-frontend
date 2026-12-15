@@ -7,7 +7,7 @@
     verdictLabel,
     markerPercent,
     thresholdRule,
-    shareText,
+    shareVsThreshold,
   } from './yesNoAbstain.js';
 
   /**
@@ -24,14 +24,27 @@
   const label = $derived(verdictLabel(state));
   const marker = $derived(markerPercent(threshold, basis, dimension));
   const rule = $derived(
-    thresholdRule(threshold, basis, { kind: 'yes-no-abstain' }, option?.yesShare?.[basis]),
+    thresholdRule(
+      threshold,
+      basis,
+      { kind: 'yes-no-abstain' },
+      option?.yesShare?.[basis],
+      option?.thresholdReached,
+    ),
   );
 
   const amount = (v) => (power ? lovelaceToAdaCompact(v) : String(v));
-  // Yes is printed at the threshold's precision when the marker shows, so it
-  // never prints equal to the threshold unless it is.
-  const yesText = $derived(shareText(readout.yesShare, marker !== null ? threshold : null));
-  const noText = $derived(shareText(readout.noShare, null));
+  // With the marker shown, Yes and the threshold print at one shared
+  // precision so they never read equal unless they are.
+  const yesVs = $derived(
+    shareVsThreshold(
+      readout.yesShare ?? 0,
+      marker !== null ? threshold : null,
+      option?.thresholdReached,
+    ),
+  );
+  const yesText = $derived(yesVs.share);
+  const noText = $derived(shareVsThreshold(readout.noShare ?? 0, null).share);
 </script>
 
 <div>
@@ -53,7 +66,7 @@
       class="relative flex h-2.5 w-full overflow-hidden rounded bg-slate-100"
       role="img"
       aria-label="{option.label}: Yes {yesText}, No {noText}{marker !== null
-        ? `, threshold ${Number(marker.toFixed(2))}%`
+        ? `, threshold ${yesVs.threshold}`
         : ''}"
     >
       <div class="h-full bg-emerald-500" style="width: {readout.yesShare * 100}%;"></div>

@@ -5,7 +5,7 @@ import {
   verdictState,
   verdictLabel,
   thresholdRule,
-  shareText,
+  shareVsThreshold,
   markerPercent,
   sortedOptions,
   thresholdOptionFor,
@@ -128,6 +128,25 @@ describe('threshold wording', () => {
     ).toBe('Yes: 66.67% of Yes and No votes (threshold: above 66.67%, Abstain not counted).');
   });
 
+  it('prints the share and threshold at one precision on both sides of 2/3 and 1/3', () => {
+    expect(
+      thresholdRule(
+        { numerator: 2, denominator: 3 },
+        'count',
+        { kind: 'yes-no-abstain' },
+        20001 / 30001,
+      ),
+    ).toBe('Yes: 66.668% of Yes and No votes (threshold: above 66.667%, Abstain not counted).');
+    expect(
+      thresholdRule(
+        { numerator: 1, denominator: 3 },
+        'count',
+        { kind: 'yes-no-abstain' },
+        10000 / 30001,
+      ),
+    ).toBe('Yes: 33.332% of Yes and No votes (threshold: above 33.333%, Abstain not counted).');
+  });
+
   it('says no one took a side when the share is null or absent', () => {
     const t = { numerator: 1, denominator: 2 };
     const want = 'B: no one took a side (threshold: above 50%, Abstain not counted).';
@@ -235,24 +254,48 @@ describe('answeredBreakdown', () => {
   });
 });
 
-describe('shareText', () => {
+describe('shareVsThreshold', () => {
   const half = { numerator: 1, denominator: 2 };
+  const text = (share, threshold, reached) => shareVsThreshold(share, threshold, reached);
 
   it('adds decimals until a share near the threshold reads differently', () => {
-    expect(shareText(500001 / 1000000, half)).toBe('50.0001%');
-    expect(shareText(499999 / 1000000, half)).toBe('49.9999%');
-    expect(shareText(1001 / 2000, half)).toBe('50.05%');
-    expect(shareText(999 / 2000, half)).toBe('49.95%');
+    expect(text(500001 / 1000000, half).share).toBe('50.0001%');
+    expect(text(499999 / 1000000, half).share).toBe('49.9999%');
+    expect(text(500001 / 1000000, half).threshold).toBe('50%');
+    expect(text(1001 / 2000, half).share).toBe('50.05%');
+    expect(text(999 / 2000, half).share).toBe('49.95%');
+  });
+
+  it('prints the threshold at the shared precision', () => {
+    expect(text(20001 / 30001, { numerator: 2, denominator: 3 })).toEqual({
+      share: '66.668%',
+      threshold: '66.667%',
+    });
+    expect(text(10000 / 30001, { numerator: 1, denominator: 3 })).toEqual({
+      share: '33.332%',
+      threshold: '33.333%',
+    });
   });
 
   it('prints a share equal to the threshold the same as it', () => {
-    expect(shareText(2 / 3, { numerator: 2, denominator: 3 })).toBe('66.67%');
-    expect(shareText(0.5, half)).toBe('50%');
+    expect(text(2 / 3, { numerator: 2, denominator: 3 })).toEqual({
+      share: '66.67%',
+      threshold: '66.67%',
+    });
+    expect(text(0.5, half).share).toBe('50%');
   });
 
   it('keeps two decimals for an ordinary share or without a threshold', () => {
-    expect(shareText(0.625, half)).toBe('62.5%');
-    expect(shareText(4 / 7, half)).toBe('57.14%');
-    expect(shareText(0.500001, null)).toBe('50%');
+    expect(text(0.625, half).share).toBe('62.5%');
+    expect(text(4 / 7, half).share).toBe('57.14%');
+    expect(text(0.500001, null)).toEqual({ share: '50%', threshold: null });
+  });
+
+  it('takes its side from the verdict when the texts cannot be told apart', () => {
+    const near = 0.5 + 1e-11;
+    expect(text(near, half, true).share).toBe('just above 50%');
+    expect(text(near, half, false).share).toBe('50%');
+    expect(text(0.5, half, true).share).toBe('just above 50%');
+    expect(text(0.5, half, false).share).toBe('50%');
   });
 });

@@ -16,6 +16,7 @@
       thresholdResult?.basis,
       { kind: 'choice', label },
       entry?.share?.[thresholdResult?.basis],
+      entry?.thresholdReached,
     ),
   );
 </script>

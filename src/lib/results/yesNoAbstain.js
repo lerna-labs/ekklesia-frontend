@@ -80,22 +80,30 @@ function percentText(p, decimals = 2) {
 }
 
 /**
- * A share (fraction, 0 to 1) as percentage text at the precision of the
- * threshold it sits beside (up to two decimals). A share that is not equal to
- * the threshold never prints the same as it: it gets more decimals, up to
- * eight, until the texts differ.
+ * A share (fraction, 0 to 1) and the threshold it is held to, as percentage
+ * texts at one shared precision. Both start at two decimals and gain a decimal
+ * together, up to eight, while their texts are equal and their values are not,
+ * so differing texts always order the way the values do. If the texts are
+ * still equal at the limit and the backend's verdict says the threshold was
+ * reached, the share reads "just above" the threshold; an unreached verdict
+ * keeps the equal texts, which is truthful because equal is not above.
+ * `threshold` in the result is null when there is no valid threshold.
  * @param {number} share
- * @param {Threshold | null | undefined} [threshold]
+ * @param {Threshold | null | undefined} threshold
+ * @param {boolean | null | undefined} [thresholdReached]
+ * @returns {{ share: string, threshold: string | null }}
  */
-export function shareText(share, threshold) {
+export function shareVsThreshold(share, threshold, thresholdReached) {
   const pct = Number(share) * 100;
-  let text = percentText(pct);
   const p = thresholdPercent(threshold);
-  if (p === null) return text;
-  const same = (a, b) => Math.abs(a - b) < 1e-9;
-  if (same(pct, p)) return text;
-  for (let d = 3; d <= 8 && text === percentText(p); d++) text = percentText(pct, d);
-  return text;
+  if (p === null) return { share: percentText(pct), threshold: null };
+  const equalValues = Math.abs(pct - p) < 1e-9;
+  let d = 2;
+  while (!equalValues && d < 8 && percentText(pct, d) === percentText(p, d)) d++;
+  const t = percentText(p, d);
+  const sh = percentText(pct, d);
+  if (sh === t && thresholdReached === true) return { share: `just above ${t}`, threshold: t };
+  return { share: sh, threshold: t };
 }
 
 /**
@@ -108,18 +116,19 @@ export function shareText(share, threshold) {
  * @param {'votingPower' | 'count'} basis
  * @param {{ kind: 'yes-no-abstain' } | { kind: 'choice', label: string }} subject
  * @param {number | null | undefined} share
+ * @param {boolean | null | undefined} [thresholdReached] the backend's verdict
  */
-export function thresholdRule(threshold, basis, subject, share) {
+export function thresholdRule(threshold, basis, subject, share, thresholdReached) {
   const p = thresholdPercent(threshold);
   if (p === null) return null;
   const unit = basis === 'votingPower' ? 'voting power' : 'votes';
   const name = subject.kind === 'choice' ? subject.label : 'Yes';
   const of = subject.kind === 'choice' ? `${unit} cast for an option` : `Yes and No ${unit}`;
-  const rule = `threshold: above ${percentText(p)}, Abstain not counted`;
   if (share === null || share === undefined || !Number.isFinite(Number(share))) {
-    return `${name}: no one took a side (${rule}).`;
+    return `${name}: no one took a side (threshold: above ${percentText(p)}, Abstain not counted).`;
   }
-  return `${name}: ${shareText(share, threshold)} of ${of} (${rule}).`;
+  const text = shareVsThreshold(share, threshold, thresholdReached);
+  return `${name}: ${text.share} of ${of} (threshold: above ${text.threshold}, Abstain not counted).`;
 }
 
 /**
