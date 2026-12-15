@@ -7,6 +7,7 @@
   import ResultsStatus from '$lib/ResultsStatus.svelte';
   import GroupResultCard from '$lib/results/GroupResultCard.svelte';
   import AbstainedByRolePanel from '$lib/results/AbstainedByRolePanel.svelte';
+  import { answeredTotals } from '$lib/results/yesNoAbstain.js';
   import Button from '$lib/components/ui/button/button.svelte';
   import { fetchProposalResult, startResultsPoller } from '$lib/results.js';
   import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-svelte';
@@ -51,6 +52,8 @@
   //   - scale: numeric voters live in `scale.histogram[]`; fold in abstain row
   //   - ranked: every voter appears once at rank-1 across rows; sum
   //     `ranked.rows[i].power[0]`; fold in abstain row
+  //   - yes-no-abstain: `yesNoAbstain.answered` counts each voter once
+  //     (an answer on any option, or a whole-question abstain)
   //   - likert: every voter rates every option so the per-option count
   //     and totalPower are the same across rows; read the first option's
   //     stats, fold in abstain row
@@ -81,6 +84,10 @@
           power += r.votingPower || 0;
         }
       }
+    } else if (type === 'yes-no-abstain' && group?.yesNoAbstain) {
+      const answered = answeredTotals(group.yesNoAbstain);
+      voters += answered.voters;
+      power += answered.power;
     } else if (type === 'likert' && group?.likert) {
       const first = group.likert.options?.[0];
       voters += first?.stats?.count || 0;
@@ -151,7 +158,8 @@
         voteType === 'ranked' ||
         voteType === 'scale' ||
         voteType === 'likert' ||
-        voteType === 'weighted'
+        voteType === 'weighted' ||
+        voteType === 'yes-no-abstain'
           ? derivedVoters
           : (group.totalVotes ?? derivedVoters);
       const totalAllowedVoterCount =
@@ -170,6 +178,8 @@
         ranked: group.ranked ?? null,
         likert: group.likert ?? null,
         weighted: group.weighted ?? null,
+        yesNoAbstain: group.yesNoAbstain ?? null,
+        thresholdResult: group.thresholdResult ?? null,
       };
     });
   });
