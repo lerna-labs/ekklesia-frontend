@@ -4,7 +4,6 @@ import {
   amountsFor,
   verdictState,
   verdictLabel,
-  thresholdPercent,
   thresholdRule,
   markerPercent,
   sortedOptions,
@@ -22,9 +21,9 @@ const opt = (id, yes, no, abstain, extra = {}) => ({
 });
 
 describe('yesNoAbstainReadout', () => {
-  it('shares Yes and No of Yes + No and Abstain of all answers', () => {
+  it('shares Yes and No of Yes + No', () => {
     const r = yesNoAbstainReadout({ yes: 30, no: 20, abstain: 50 });
-    expect(r).toMatchObject({ yes: 30, no: 20, abstain: 50, decided: 50, answered: 100 });
+    expect(r).toMatchObject({ yes: 30, no: 20, abstain: 50 });
     expect(r.yesShare).toBeCloseTo(0.6);
     expect(r.noShare).toBeCloseTo(0.4);
     expect(r.sideTaken).toBe(true);
@@ -46,11 +45,13 @@ describe('yesNoAbstainReadout', () => {
 
   it('has null shares when nobody answered', () => {
     const r = yesNoAbstainReadout({ yes: 0, no: 0, abstain: 0 });
-    expect(r).toMatchObject({ decided: 0, answered: 0, sideTaken: false });
+    expect(r).toMatchObject({ yes: 0, no: 0, abstain: 0, sideTaken: false });
+    expect(r.yesShare).toBeNull();
+    expect(r.noShare).toBeNull();
   });
 
   it('tolerates missing input and non-numeric values', () => {
-    expect(yesNoAbstainReadout(undefined).answered).toBe(0);
+    expect(yesNoAbstainReadout(undefined)).toMatchObject({ yes: 0, no: 0, abstain: 0 });
     expect(yesNoAbstainReadout({ yes: 'x', no: 5 }).no).toBe(5);
   });
 });
@@ -67,7 +68,16 @@ describe('amountsFor', () => {
   });
 
   it('yields zeros for a missing row', () => {
-    expect(yesNoAbstainReadout(amountsFor(undefined, 'count')).answered).toBe(0);
+    expect(amountsFor(undefined, 'count')).toEqual({
+      yes: undefined,
+      no: undefined,
+      abstain: undefined,
+    });
+    expect(yesNoAbstainReadout(amountsFor(undefined, 'count'))).toMatchObject({
+      yes: 0,
+      no: 0,
+      abstain: 0,
+    });
   });
 });
 
@@ -84,13 +94,6 @@ describe('verdict', () => {
 });
 
 describe('threshold wording', () => {
-  it('converts the fraction to a percentage', () => {
-    expect(thresholdPercent({ numerator: 2, denominator: 3 })).toBeCloseTo(66.6667, 3);
-    expect(thresholdPercent({ numerator: 0, denominator: 1 })).toBe(0);
-    expect(thresholdPercent(null)).toBeNull();
-    expect(thresholdPercent({ numerator: 1, denominator: 0 })).toBeNull();
-  });
-
   it('words the yes-no-abstain rule per basis', () => {
     const t = { numerator: 1, denominator: 2 };
     expect(thresholdRule(t, 'count', { kind: 'yes-no-abstain' })).toBe(
@@ -121,6 +124,9 @@ describe('threshold wording', () => {
     const t = { numerator: 1, denominator: 2 };
     expect(markerPercent(t, 'votingPower', 'votingPower')).toBe(50);
     expect(markerPercent(t, 'votingPower', 'count')).toBeNull();
+    expect(markerPercent({ numerator: 2, denominator: 4 }, 'count', 'count')).toBe(50);
+    expect(markerPercent({ numerator: 1, denominator: 0 }, 'count', 'count')).toBeNull();
+    expect(markerPercent({ numerator: 0, denominator: 1 }, 'count', 'count')).toBe(0);
     expect(markerPercent(null, 'count', 'count')).toBeNull();
   });
 });

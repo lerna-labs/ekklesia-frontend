@@ -19,13 +19,10 @@ export function yesNoAbstainReadout(amounts) {
   const no = num(amounts?.no);
   const abstain = num(amounts?.abstain);
   const decided = yes + no;
-  const answered = decided + abstain;
   return {
     yes,
     no,
     abstain,
-    decided,
-    answered,
     sideTaken: decided > 0,
     yesShare: decided > 0 ? yes / decided : null,
     noShare: decided > 0 ? no / decided : null,
@@ -71,7 +68,7 @@ export function verdictLabel(state) {
  * @param {Threshold | null | undefined} threshold
  * @returns {number | null}
  */
-export function thresholdPercent(threshold) {
+function thresholdPercent(threshold) {
   const n = Number(threshold?.numerator);
   const d = Number(threshold?.denominator);
   if (!Number.isFinite(n) || !Number.isFinite(d) || d <= 0 || n < 0) return null;

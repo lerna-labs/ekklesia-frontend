@@ -4,7 +4,8 @@
   import { optionColor, GROUP_ACCENTS, groupIdentity } from './groupResults.js';
   import { formatPercent, lovelaceToAda, lovelaceToAdaCompact } from '$lib/utils.js';
   import OptionDetails from '$lib/OptionDetails.svelte';
-  import { thresholdOptionFor, verdictState, verdictLabel, thresholdRule } from './yesNoAbstain.js';
+  import ThresholdVerdict from './ThresholdVerdict.svelte';
+  import { thresholdOptionFor } from './yesNoAbstain.js';
 
   /**
    * Per-group visualization for discrete-choice vote types: `default`,
@@ -373,7 +374,6 @@
             {@const abstain = isAbstainRow(row)}
             {@const opt = optionFor(row.id)}
             {@const verdict = abstain ? null : thresholdOptionFor(group.thresholdResult, row.id)}
-            {@const verdictKind = verdict ? verdictState(verdict.thresholdReached) : null}
             <tr class="border-t border-slate-100 align-middle">
               <td class="py-2">
                 <div class="flex items-center gap-2">
@@ -387,24 +387,11 @@
                     <OptionDetails option={opt} {capacityUnits} />
                   {/if}
                 </div>
-                {#if verdictKind}
-                  <div class="mt-1 pl-[1.125rem]">
-                    <span
-                      class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider {verdictKind ===
-                      'reached'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-slate-100 text-slate-700'}"
-                    >
-                      {verdictLabel(verdictKind)}
-                    </span>
-                    <div class="mt-0.5 text-[10px] text-muted-foreground">
-                      {thresholdRule(group.thresholdResult.threshold, group.thresholdResult.basis, {
-                        kind: 'choice',
-                        label: row.label,
-                      })}
-                    </div>
-                  </div>
-                {/if}
+                <ThresholdVerdict
+                  entry={verdict}
+                  thresholdResult={group.thresholdResult}
+                  label={row.label}
+                />
               </td>
               {#if isBudget}
                 <td class="px-2 py-2 text-right font-mono tabular-nums">
