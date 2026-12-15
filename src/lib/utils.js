@@ -25,11 +25,12 @@ export function convertTimestamp(dateString) {
 
 // Cheap voter-credential classifier from a bech32 userId prefix.
 // Matches the backend's type-level eligibility categories:
-// drep / pool / stake / addr. Returns null for unrecognized prefixes.
+// drep / pool / stake / stake_test / addr. Returns null for unrecognized prefixes.
 export function voterCredentialFromId(userId) {
   const id = String(userId || '').toLowerCase();
   if (id.startsWith('drep')) return 'drep';
   if (id.startsWith('pool')) return 'pool';
+  if (id.startsWith('stake_test')) return 'stake_test';
   if (id.startsWith('stake')) return 'stake';
   if (id.startsWith('addr')) return 'addr';
   return null;
@@ -40,6 +41,7 @@ const CREDENTIAL_LABELS = {
   drep: 'DRep',
   pool: 'SPO',
   stake: 'Stakeholder',
+  stake_test: 'Stakeholder',
   addr: 'Payment address',
 };
 
