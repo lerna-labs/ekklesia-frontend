@@ -75,8 +75,27 @@ function thresholdPercent(threshold) {
   return (n / d) * 100;
 }
 
-function percentText(p) {
-  return `${Number(p.toFixed(2))}%`;
+function percentText(p, decimals = 2) {
+  return `${Number(p.toFixed(decimals))}%`;
+}
+
+/**
+ * A share (fraction, 0 to 1) as percentage text at the precision of the
+ * threshold it sits beside (up to two decimals). A share that is not equal to
+ * the threshold never prints the same as it: it gets more decimals, up to
+ * eight, until the texts differ.
+ * @param {number} share
+ * @param {Threshold | null | undefined} [threshold]
+ */
+export function shareText(share, threshold) {
+  const pct = Number(share) * 100;
+  let text = percentText(pct);
+  const p = thresholdPercent(threshold);
+  if (p === null) return text;
+  const same = (a, b) => Math.abs(a - b) < 1e-9;
+  if (same(pct, p)) return text;
+  for (let d = 3; d <= 8 && text === percentText(p); d++) text = percentText(pct, d);
+  return text;
 }
 
 /**
@@ -100,7 +119,7 @@ export function thresholdRule(threshold, basis, subject, share) {
   if (share === null || share === undefined || !Number.isFinite(Number(share))) {
     return `${name}: no one took a side (${rule}).`;
   }
-  return `${name}: ${(Number(share) * 100).toFixed(1)}% of ${of} (${rule}).`;
+  return `${name}: ${shareText(share, threshold)} of ${of} (${rule}).`;
 }
 
 /**

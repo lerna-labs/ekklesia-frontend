@@ -1,5 +1,5 @@
 <script>
-  import { formatPercent, lovelaceToAdaCompact } from '$lib/utils.js';
+  import { lovelaceToAdaCompact } from '$lib/utils.js';
   import {
     yesNoAbstainReadout,
     amountsFor,
@@ -7,6 +7,7 @@
     verdictLabel,
     markerPercent,
     thresholdRule,
+    shareText,
   } from './yesNoAbstain.js';
 
   /**
@@ -27,7 +28,10 @@
   );
 
   const amount = (v) => (power ? lovelaceToAdaCompact(v) : String(v));
-  const pct = (share) => formatPercent(share * 100, 0);
+  // Yes is printed at the threshold's precision when the marker shows, so it
+  // never prints equal to the threshold unless it is.
+  const yesText = $derived(shareText(readout.yesShare, marker !== null ? threshold : null));
+  const noText = $derived(shareText(readout.noShare, null));
 </script>
 
 <div>
@@ -48,8 +52,7 @@
     <div
       class="relative flex h-2.5 w-full overflow-hidden rounded bg-slate-100"
       role="img"
-      aria-label="{option.label}: Yes {pct(readout.yesShare)}, No {pct(readout.noShare)}{marker !==
-      null
+      aria-label="{option.label}: Yes {yesText}, No {noText}{marker !== null
         ? `, threshold ${Number(marker.toFixed(2))}%`
         : ''}"
     >
@@ -64,9 +67,9 @@
       {/if}
     </div>
     <div class="mt-1 text-xs">
-      <span class="font-semibold">Yes {pct(readout.yesShare)}</span>
+      <span class="font-semibold">Yes {yesText}</span>
       <span aria-hidden="true">·</span>
-      <span class="font-semibold">No {pct(readout.noShare)}</span>
+      <span class="font-semibold">No {noText}</span>
       <span class="text-muted-foreground">of those who took a side</span>
     </div>
   {:else}
