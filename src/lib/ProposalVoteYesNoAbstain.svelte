@@ -61,7 +61,11 @@
         return other.find((e) => e.option === o.id) ?? null;
       })
       .filter(Boolean);
-    const changed = saveProposalSelection(ballot._id, proposal._id, next);
+    // An empty selection would delete the draft; write the cleared draft instead.
+    const changed =
+      next.length === 0
+        ? clearProposalDraft(ballot._id, proposal._id)
+        : saveProposalSelection(ballot._id, proposal._id, next);
     if (changed) toast.success(clearing ? 'Answer cleared' : 'Answer saved');
   }
 

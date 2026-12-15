@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   VOTE_METHODS,
   YES_NO_ABSTAIN_CODES,
-  yesNoAbstainWord,
   methodForProposal,
   draftIsComplete,
   incompleteDraftReason,
@@ -22,13 +21,6 @@ describe('yes-no-abstain method', () => {
     expect(methodForProposal(proposal())).toBe('yes-no-abstain');
     expect(methodForProposal({ voteType: 'Yes-No-Abstain' })).toBe('yes-no-abstain');
     expect(YES_NO_ABSTAIN_CODES).toEqual({ NO: 0, YES: 1, ABSTAIN: 2 });
-  });
-
-  it('names the codes', () => {
-    expect(yesNoAbstainWord(0)).toBe('No');
-    expect(yesNoAbstainWord(1)).toBe('Yes');
-    expect(yesNoAbstainWord(2)).toBe('Abstain');
-    expect(yesNoAbstainWord(3)).toBeNull();
   });
 });
 

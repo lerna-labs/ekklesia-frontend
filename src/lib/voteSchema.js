@@ -53,20 +53,6 @@ export const YES_NO_ABSTAIN_CODES = Object.freeze({
   ABSTAIN: 2,
 });
 
-/** Display word for a yes-no-abstain answer code, or null for an unknown code. */
-export function yesNoAbstainWord(code) {
-  switch (code) {
-    case YES_NO_ABSTAIN_CODES.YES:
-      return 'Yes';
-    case YES_NO_ABSTAIN_CODES.NO:
-      return 'No';
-    case YES_NO_ABSTAIN_CODES.ABSTAIN:
-      return 'Abstain';
-    default:
-      return null;
-  }
-}
-
 const isYesNoAbstainCode = (v) =>
   v === YES_NO_ABSTAIN_CODES.NO ||
   v === YES_NO_ABSTAIN_CODES.YES ||

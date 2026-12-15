@@ -10,9 +10,8 @@ const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /**
  * Readout for one option from its Yes, No and Abstain amounts (headcount or
- * voting power). Yes and No are shares of Yes + No; Abstain is a share of
- * everything answered and is excluded from the Yes/No ratio. Shares are null
- * when their denominator is zero.
+ * voting power). Yes and No are shares of Yes + No and Abstain is excluded
+ * from that ratio. Shares are null when Yes + No is zero.
  * @param {{ yes?: number, no?: number, abstain?: number }} amounts
  */
 export function yesNoAbstainReadout(amounts) {
@@ -30,7 +29,6 @@ export function yesNoAbstainReadout(amounts) {
     sideTaken: decided > 0,
     yesShare: decided > 0 ? yes / decided : null,
     noShare: decided > 0 ? no / decided : null,
-    abstainShare: answered > 0 ? abstain / answered : null,
   };
 }
 

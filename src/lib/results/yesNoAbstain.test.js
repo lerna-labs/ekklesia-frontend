@@ -27,7 +27,6 @@ describe('yesNoAbstainReadout', () => {
     expect(r).toMatchObject({ yes: 30, no: 20, abstain: 50, decided: 50, answered: 100 });
     expect(r.yesShare).toBeCloseTo(0.6);
     expect(r.noShare).toBeCloseTo(0.4);
-    expect(r.abstainShare).toBeCloseTo(0.5);
     expect(r.sideTaken).toBe(true);
   });
 
@@ -43,13 +42,11 @@ describe('yesNoAbstainReadout', () => {
     expect(r.sideTaken).toBe(false);
     expect(r.yesShare).toBeNull();
     expect(r.noShare).toBeNull();
-    expect(r.abstainShare).toBe(1);
   });
 
   it('has null shares when nobody answered', () => {
     const r = yesNoAbstainReadout({ yes: 0, no: 0, abstain: 0 });
     expect(r).toMatchObject({ decided: 0, answered: 0, sideTaken: false });
-    expect(r.abstainShare).toBeNull();
   });
 
   it('tolerates missing input and non-numeric values', () => {
