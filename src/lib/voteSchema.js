@@ -14,7 +14,7 @@
  */
 
 /**
- * @typedef {'binary' | 'single-choice' | 'multi-choice' | 'range' | 'ranked' | 'weighted' | 'likert'} VoteMethod
+ * @typedef {'binary' | 'single-choice' | 'multi-choice' | 'range' | 'ranked' | 'weighted' | 'likert' | 'yes-no-abstain'} VoteMethod
  */
 
 /**
@@ -40,7 +40,34 @@ export const VOTE_METHODS = Object.freeze({
   RANKED: 'ranked',
   WEIGHTED: 'weighted',
   LIKERT: 'likert',
+  YES_NO_ABSTAIN: 'yes-no-abstain',
 });
+
+/**
+ * Per-option answer codes of a `yes-no-abstain` selection entry
+ * (`{ option, value }`).
+ */
+export const YES_NO_ABSTAIN_CODES = Object.freeze({
+  NO: 0,
+  YES: 1,
+  ABSTAIN: 2,
+});
+
+const isYesNoAbstainCode = (v) =>
+  v === YES_NO_ABSTAIN_CODES.NO ||
+  v === YES_NO_ABSTAIN_CODES.YES ||
+  v === YES_NO_ABSTAIN_CODES.ABSTAIN;
+
+// Valid when at least one option is answered, every entry carries a known
+// code, and Abstain is not used on a question that requires an answer.
+function yesNoAbstainProblem(proposal, sel) {
+  if (sel.length < 1) return 'none';
+  if (!sel.every((e) => isYesNoAbstainCode(e?.value))) return 'code';
+  if (!isAbstainAllowed(proposal) && sel.some((e) => e.value === YES_NO_ABSTAIN_CODES.ABSTAIN)) {
+    return 'abstain';
+  }
+  return null;
+}
 
 /**
  * Hydra 400 error codes. Surfaced by the backend broker and passed
@@ -239,6 +266,8 @@ export function draftIsComplete(proposal, draft) {
       const optionCount = Array.isArray(proposal?.voteOptions) ? proposal.voteOptions.length : 0;
       return sel.length === optionCount;
     }
+    case VOTE_METHODS.YES_NO_ABSTAIN:
+      return yesNoAbstainProblem(proposal, sel) === null;
     default:
       return true;
   }
@@ -280,6 +309,13 @@ export function incompleteDraftReason(proposal, draft) {
     case VOTE_METHODS.LIKERT: {
       const optionCount = Array.isArray(proposal?.voteOptions) ? proposal.voteOptions.length : 0;
       return `Rated ${sel.length} of ${optionCount} options`;
+    }
+    case VOTE_METHODS.YES_NO_ABSTAIN: {
+      const problem = yesNoAbstainProblem(proposal, sel);
+      if (problem === 'none') return 'Answer at least one option';
+      if (problem === 'abstain')
+        return 'This question requires an answer, so Abstain is not allowed';
+      return 'Each answer must be Yes, No or Abstain';
     }
     default:
       return null;

@@ -8,6 +8,7 @@
   import ProposalVoteRanked from './ProposalVoteRanked.svelte';
   import ProposalVoteLikert from './ProposalVoteLikert.svelte';
   import ProposalVoteWeighted from './ProposalVoteWeighted.svelte';
+  import ProposalVoteYesNoAbstain from './ProposalVoteYesNoAbstain.svelte';
   import { Archive, Clock } from 'lucide-svelte';
   import WalletMinimalIcon from '@lucide/svelte/icons/wallet-minimal';
   import { acceptedCredentialsOf, voterCredentialFromId } from '$lib/utils.js';
@@ -122,5 +123,7 @@
     <ProposalVoteLikert {proposal} {ballot} disabled={locked} />
   {:else if proposal.voteType === 'weighted'}
     <ProposalVoteWeighted {proposal} {ballot} disabled={locked} />
+  {:else if proposal.voteType === 'yes-no-abstain'}
+    <ProposalVoteYesNoAbstain {proposal} {ballot} disabled={locked} />
   {/if}
 </section>

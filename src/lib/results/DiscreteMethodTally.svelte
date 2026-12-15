@@ -3,6 +3,8 @@
   import GroupCardShell from './GroupCardShell.svelte';
   import { optionColor } from './groupResults.js';
   import { formatPercent } from '$lib/utils.js';
+  import ThresholdVerdict from './ThresholdVerdict.svelte';
+  import { thresholdOptionFor } from './yesNoAbstain.js';
 
   /**
    * MethodTally renderer for `binary` / `single-choice` / `multi-choice`.
@@ -88,6 +90,7 @@
           {#each rows as row, i}
             {@const pct = totalCount ? (row.count / totalCount) * 100 : 0}
             {@const leading = row.id === leadingId}
+            {@const verdict = thresholdOptionFor(group.thresholdResult, row.id)}
             <tr class="border-t border-slate-100 align-middle">
               <td class="py-2">
                 <div class="flex items-center gap-2">
@@ -105,6 +108,11 @@
                     </span>
                   {/if}
                 </div>
+                <ThresholdVerdict
+                  entry={verdict}
+                  thresholdResult={group.thresholdResult}
+                  label={row.label}
+                />
               </td>
               <td class="relative py-2 pl-4 text-right">
                 <span
