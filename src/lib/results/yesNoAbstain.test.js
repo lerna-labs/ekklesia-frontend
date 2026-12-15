@@ -1,0 +1,193 @@
+import { describe, it, expect } from 'vitest';
+import {
+  yesNoAbstainReadout,
+  amountsFor,
+  verdictState,
+  verdictLabel,
+  thresholdPercent,
+  thresholdRule,
+  markerPercent,
+  sortedOptions,
+  thresholdOptionFor,
+  answeredTotals,
+} from './yesNoAbstain.js';
+
+const opt = (id, yes, no, abstain, extra = {}) => ({
+  id,
+  label: `Option ${id}`,
+  yes: { count: yes, votingPower: yes * 1_000_000 },
+  no: { count: no, votingPower: no * 1_000_000 },
+  abstain: { count: abstain, votingPower: abstain * 1_000_000 },
+  ...extra,
+});
+
+describe('yesNoAbstainReadout', () => {
+  it('shares Yes and No of Yes + No and Abstain of all answers', () => {
+    const r = yesNoAbstainReadout({ yes: 30, no: 20, abstain: 50 });
+    expect(r).toMatchObject({ yes: 30, no: 20, abstain: 50, decided: 50, answered: 100 });
+    expect(r.yesShare).toBeCloseTo(0.6);
+    expect(r.noShare).toBeCloseTo(0.4);
+    expect(r.abstainShare).toBeCloseTo(0.5);
+    expect(r.sideTaken).toBe(true);
+  });
+
+  it('keeps abstain out of the Yes/No ratio', () => {
+    const a = yesNoAbstainReadout({ yes: 3, no: 1, abstain: 0 });
+    const b = yesNoAbstainReadout({ yes: 3, no: 1, abstain: 1000 });
+    expect(a.yesShare).toBe(b.yesShare);
+    expect(a.yesShare).toBeCloseTo(0.75);
+  });
+
+  it('reports no side taken, not NaN, when Yes + No is zero', () => {
+    const r = yesNoAbstainReadout({ yes: 0, no: 0, abstain: 7 });
+    expect(r.sideTaken).toBe(false);
+    expect(r.yesShare).toBeNull();
+    expect(r.noShare).toBeNull();
+    expect(r.abstainShare).toBe(1);
+  });
+
+  it('has null shares when nobody answered', () => {
+    const r = yesNoAbstainReadout({ yes: 0, no: 0, abstain: 0 });
+    expect(r).toMatchObject({ decided: 0, answered: 0, sideTaken: false });
+    expect(r.abstainShare).toBeNull();
+  });
+
+  it('tolerates missing input and non-numeric values', () => {
+    expect(yesNoAbstainReadout(undefined).answered).toBe(0);
+    expect(yesNoAbstainReadout({ yes: 'x', no: 5 }).no).toBe(5);
+  });
+});
+
+describe('amountsFor', () => {
+  it('reads the chosen dimension', () => {
+    const o = opt(1, 2, 1, 4);
+    expect(amountsFor(o, 'count')).toEqual({ yes: 2, no: 1, abstain: 4 });
+    expect(amountsFor(o, 'votingPower')).toEqual({
+      yes: 2_000_000,
+      no: 1_000_000,
+      abstain: 4_000_000,
+    });
+  });
+
+  it('yields zeros for a missing row', () => {
+    expect(yesNoAbstainReadout(amountsFor(undefined, 'count')).answered).toBe(0);
+  });
+});
+
+describe('verdict', () => {
+  it('maps the backend flag to a state and a label', () => {
+    expect(verdictState(true)).toBe('reached');
+    expect(verdictState(false)).toBe('not-reached');
+    expect(verdictState(null)).toBeNull();
+    expect(verdictState(undefined)).toBeNull();
+    expect(verdictLabel('reached')).toBe('Threshold reached');
+    expect(verdictLabel('not-reached')).toBe('Threshold not reached');
+    expect(verdictLabel(null)).toBeNull();
+  });
+});
+
+describe('threshold wording', () => {
+  it('converts the fraction to a percentage', () => {
+    expect(thresholdPercent({ numerator: 2, denominator: 3 })).toBeCloseTo(66.6667, 3);
+    expect(thresholdPercent({ numerator: 0, denominator: 1 })).toBe(0);
+    expect(thresholdPercent(null)).toBeNull();
+    expect(thresholdPercent({ numerator: 1, denominator: 0 })).toBeNull();
+  });
+
+  it('words the yes-no-abstain rule per basis', () => {
+    const t = { numerator: 1, denominator: 2 };
+    expect(thresholdRule(t, 'count', { kind: 'yes-no-abstain' })).toBe(
+      'Yes above 50% of Yes and No votes, Abstain not counted.',
+    );
+    expect(thresholdRule(t, 'votingPower', { kind: 'yes-no-abstain' })).toBe(
+      'Yes above 50% of Yes and No voting power, Abstain not counted.',
+    );
+  });
+
+  it('words the choice rule with the option label and rounds to two places', () => {
+    expect(
+      thresholdRule({ numerator: 2, denominator: 3 }, 'votingPower', {
+        kind: 'choice',
+        label: 'Yes',
+      }),
+    ).toBe('Yes above 66.67% of voting power cast for an option, Abstain not counted.');
+    expect(
+      thresholdRule({ numerator: 1, denominator: 2 }, 'count', { kind: 'choice', label: 'B' }),
+    ).toBe('B above 50% of votes cast for an option, Abstain not counted.');
+  });
+
+  it('has no rule without a valid threshold', () => {
+    expect(thresholdRule(null, 'count', { kind: 'yes-no-abstain' })).toBeNull();
+  });
+
+  it('draws the marker only on the basis dimension', () => {
+    const t = { numerator: 1, denominator: 2 };
+    expect(markerPercent(t, 'votingPower', 'votingPower')).toBe(50);
+    expect(markerPercent(t, 'votingPower', 'count')).toBeNull();
+    expect(markerPercent(null, 'count', 'count')).toBeNull();
+  });
+});
+
+describe('sortedOptions', () => {
+  const options = [opt(1, 1, 3, 0), opt(2, 0, 0, 5), opt(3, 3, 1, 0), opt(4, 3, 1, 9)];
+
+  it('keeps declaration order for option mode and does not mutate', () => {
+    const copy = [...options];
+    expect(sortedOptions(options, 'option', 'count').map((o) => o.id)).toEqual([1, 2, 3, 4]);
+    expect(options).toEqual(copy);
+  });
+
+  it('sorts by Yes share, no-side options last, ties in declaration order', () => {
+    expect(sortedOptions(options, 'yes', 'count').map((o) => o.id)).toEqual([3, 4, 1, 2]);
+  });
+
+  it('follows the dimension', () => {
+    const a = {
+      ...opt(1, 0, 0, 0),
+      yes: { count: 9, votingPower: 1 },
+      no: { count: 1, votingPower: 9 },
+    };
+    const b = {
+      ...opt(2, 0, 0, 0),
+      yes: { count: 1, votingPower: 9 },
+      no: { count: 9, votingPower: 1 },
+    };
+    expect(sortedOptions([b, a], 'yes', 'count').map((o) => o.id)).toEqual([1, 2]);
+    expect(sortedOptions([a, b], 'yes', 'votingPower').map((o) => o.id)).toEqual([2, 1]);
+  });
+
+  it('copes with a missing list', () => {
+    expect(sortedOptions(undefined, 'yes', 'count')).toEqual([]);
+  });
+});
+
+describe('thresholdOptionFor', () => {
+  const tr = {
+    options: [
+      { id: 1, thresholdReached: true },
+      { id: '2', thresholdReached: false },
+    ],
+  };
+
+  it('matches by id across number and string', () => {
+    expect(thresholdOptionFor(tr, '1').thresholdReached).toBe(true);
+    expect(thresholdOptionFor(tr, 2).thresholdReached).toBe(false);
+  });
+
+  it('is null for the abstain row, an unknown id or an absent result', () => {
+    expect(thresholdOptionFor(tr, 'abstain')).toBeNull();
+    expect(thresholdOptionFor(tr, 9)).toBeNull();
+    expect(thresholdOptionFor(null, 1)).toBeNull();
+    expect(thresholdOptionFor({}, 1)).toBeNull();
+  });
+});
+
+describe('answeredTotals', () => {
+  it('reads the answered voters and power', () => {
+    expect(answeredTotals({ answered: { count: 4, votingPower: 9_000_000 } })).toEqual({
+      voters: 4,
+      power: 9_000_000,
+    });
+    expect(answeredTotals(null)).toEqual({ voters: 0, power: 0 });
+  });
+});
