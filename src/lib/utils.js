@@ -36,6 +36,17 @@ export function voterCredentialFromId(userId) {
   return null;
 }
 
+// True when a stake voter is refused only because the list holds the other network's stake prefix.
+export function isNetworkMismatch(accepted, voterCredential) {
+  const other = { stake: 'stake_test', stake_test: 'stake' }[voterCredential];
+  return (
+    !!other &&
+    Array.isArray(accepted) &&
+    !accepted.includes(voterCredential) &&
+    accepted.includes(other)
+  );
+}
+
 // Canonical display labels for the credential kinds.
 const CREDENTIAL_LABELS = {
   drep: 'DRep',
