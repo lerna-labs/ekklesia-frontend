@@ -18,11 +18,13 @@
     postSubmit,
     getPendingBallotVotes,
     listPackages,
+    getPackage,
     deletePackage,
     toWitness,
     merkleRootPayloadHex,
   } from '$lib/broker.js';
   import { clearBallotDrafts } from '$lib/draftVotes.js';
+  import { retryAction } from '$lib/retryPackage.js';
   import { ERROR_CODES } from '$lib/voteSchema.js';
   import { loadSignerPreference, saveSignerPreference } from '$lib/signerPreferences.js';
   import ConfirmationModal from '$lib/ConfirmationModal.svelte';
@@ -45,7 +47,9 @@
   // Cosigner mode = caller handed us an in-flight package (typically surfaced
   // by ballot-detail auto-discovery via /v1/votes/:ballotId/packages). We
   // skip the /draft round-trip and go straight to the signing step on open.
-  const isCosigner = $derived(!!existingPackage);
+  // A cosigner who replaces a failed package becomes the drafter of the new one.
+  let redrafting = $state(false);
+  const isCosigner = $derived(!!existingPackage && !redrafting);
 
   let open = $state(false);
   let phase = $state('idle');
@@ -111,6 +115,7 @@
     merkleRoot = null;
     multisigState = null;
     cardanoSignerJSON = '';
+    redrafting = false;
   }
 
   // Pull Hydra-shaped error details off either a thrown fetch error's
@@ -128,14 +133,18 @@
     errorMessage = src.message || payload?.message || fallback;
   }
 
+  const nextStep = $derived(retryAction(pkg?.status));
+
   const errorHeading = $derived(
-    errorCode === ERROR_CODES.INVALID_VOTE
-      ? 'Your vote needs a fix'
-      : errorCode === ERROR_CODES.INVALID_INPUT
-        ? 'Ballot definition rejected'
-        : errorCode === ERROR_CODES.PACKAGE_ALREADY_SIGNED
-          ? 'Cosigners have already signed'
-          : 'Submission failed',
+    nextStep === 'wait'
+      ? 'Submission in progress'
+      : errorCode === ERROR_CODES.INVALID_VOTE
+        ? 'Your vote needs a fix'
+        : errorCode === ERROR_CODES.INVALID_INPUT
+          ? 'Ballot definition rejected'
+          : errorCode === ERROR_CODES.PACKAGE_ALREADY_SIGNED
+            ? 'Cosigners have already signed'
+            : 'Submission failed',
   );
 
   // Cancel button: if we have our own in-flight (non-cosigner) package,
@@ -143,7 +152,13 @@
   // "N packages awaiting action" banner doesn't carry a ghost. Cosigner
   // flows close without touching the server (the package belongs to the
   // drafter, not us).
+  // A failed package changes what `/mine` reports, so reload the page data.
+  function refreshAfterFailure() {
+    if (phase === 'failed' && pkg) invalidateAll();
+  }
+
   async function cancel() {
+    refreshAfterFailure();
     const candidateId = pkg?.id ?? errorPackageId;
     if (candidateId && !isCosigner && phase !== 'confirmed') {
       cancelling = true;
@@ -296,6 +311,49 @@
     return 'stake';
   }
 
+  function showConfirmed(p) {
+    hydraTxId = p.hydraTxId ?? undefined;
+    ipfsCid = p.ipfsCid ?? undefined;
+    confirmedAt = p.confirmedAt ?? undefined;
+    phase = 'confirmed';
+    open = false;
+    confirmationOpen = true;
+    // Drafts now live in the Hydra head — wipe the local cache for
+    // this ballot so the "unsubmitted draft" badge clears and
+    // re-drafting on this same ballot starts from an empty slate.
+    clearBallotDrafts(ballot._id);
+    return invalidateAll();
+  }
+
+  // The server's view of the current package, or null if it cannot be read.
+  async function readPackage() {
+    try {
+      return (await getPackage(fetch, ballot._id, pkg.id))?.package ?? null;
+    } catch (err) {
+      console.warn('Package status check failed:', err?.body?.message || err?.message);
+      return null;
+    }
+  }
+
+  function showStillProcessing() {
+    errorMessage = 'Your submission is still being processed. Wait a moment, then check again.';
+  }
+
+  // A failed request does not say what happened to the package: the vote may
+  // have landed and only the response been lost.
+  async function submissionFailed(payload, fallback) {
+    const id = pkg?.id;
+    const current = id ? await readPackage() : null;
+    // The dialog was closed while the status was being read.
+    if (pkg?.id !== id) return;
+    if (retryAction(current?.status) === 'confirmed') return showConfirmed(current);
+    if (pkg) pkg.status = current?.status ?? null;
+    phase = 'failed';
+    captureError(payload, fallback);
+    if (retryAction(current?.status) === 'wait') showStillProcessing();
+    toast.error(errorMessage);
+  }
+
   async function submitWitness(coseSign1Hex, coseKeyHex) {
     if (!pkg || !merkleRoot) return;
     phase = 'submitting';
@@ -304,33 +362,18 @@
     try {
       res = await postSignature(fetch, ballot._id, pkg.id, toWitness(coseSign1Hex, coseKeyHex));
     } catch (err) {
-      phase = 'failed';
-      captureError(err, 'Submission failed');
-      toast.error(errorMessage);
+      await submissionFailed(err, 'Submission failed');
       return;
     }
 
     if (res?.status === 'error') {
-      phase = 'failed';
-      captureError(res, 'Submission failed');
-      toast.error(errorMessage);
+      await submissionFailed(res, 'Submission failed');
       return;
     }
 
     if (res?.submitted) {
       // Key-based or last-cosigner multisig — Hydra confirmation lands inline.
-      const p = res.package || {};
-      hydraTxId = p.hydraTxId ?? undefined;
-      ipfsCid = p.ipfsCid ?? undefined;
-      confirmedAt = p.confirmedAt ?? undefined;
-      phase = 'confirmed';
-      open = false;
-      confirmationOpen = true;
-      // Drafts now live in the Hydra head — wipe the local cache for
-      // this ballot so the "unsubmitted draft" badge clears and
-      // re-drafting on this same ballot starts from an empty slate.
-      clearBallotDrafts(ballot._id);
-      await invalidateAll();
+      await showConfirmed(res.package || {});
       return;
     }
 
@@ -382,32 +425,54 @@
   async function retrySubmission() {
     if (!pkg) return;
     phase = 'submitting';
+    errorCode = null;
+    const id = pkg.id;
+    const current = await readPackage();
+    if (pkg?.id !== id) return;
+    pkg.status = current?.status ?? null;
+
+    switch (retryAction(current?.status)) {
+      case 'confirmed':
+        await showConfirmed(current);
+        return;
+      case 'redraft': {
+        const wasCosigner = !!existingPackage;
+        resetFlow();
+        redrafting = wasCosigner;
+        await startDraft();
+        return;
+      }
+      case 'sign':
+        merkleRoot = current.merkleRoot;
+        multisigState = current.multisig ?? null;
+        phase = 'awaiting-signature';
+        return;
+      case 'wait':
+        phase = 'failed';
+        showStillProcessing();
+        return;
+      case 'check':
+        phase = 'failed';
+        errorMessage = 'Could not check the state of your submission. Try again.';
+        return;
+    }
+
     let res;
     try {
       res = await postSubmit(fetch, ballot._id, pkg.id);
     } catch (err) {
-      phase = 'failed';
-      captureError(err, 'Retry failed');
-      toast.error(errorMessage);
+      await submissionFailed(err, 'Retry failed');
       return;
     }
     if (res?.status === 'error') {
-      phase = 'failed';
-      captureError(res, 'Retry failed');
-      toast.error(errorMessage);
+      await submissionFailed(res, 'Retry failed');
       return;
     }
     const p = res.package || {};
     if (p.status === 'hydra-confirmed') {
-      hydraTxId = p.hydraTxId ?? undefined;
-      ipfsCid = p.ipfsCid ?? undefined;
-      confirmedAt = p.confirmedAt ?? undefined;
-      phase = 'confirmed';
-      open = false;
-      confirmationOpen = true;
-      clearBallotDrafts(ballot._id);
-      await invalidateAll();
+      await showConfirmed(p);
     } else {
+      pkg.status = p.status ?? null;
       errorMessage = 'Package is in state: ' + p.status;
       phase = 'failed';
     }
@@ -428,6 +493,7 @@
           console.warn('Dialog-dismiss → delete failed:', err?.body?.message || err?.message);
         });
       }
+      refreshAfterFailure();
       resetFlow();
     }
   }}
@@ -574,8 +640,18 @@
               {cancelling ? 'Cancelling…' : 'Cancel package and redraft'}
             </Button>
           {:else if pkg && errorCode !== ERROR_CODES.INVALID_VOTE && errorCode !== ERROR_CODES.INVALID_INPUT}
+            {#if nextStep === 'redraft'}
+              <p class="mt-2 text-[11px]">
+                Trying again prepares a new package from your current choices. You will be asked to
+                sign again.
+              </p>
+            {/if}
             <Button variant="outline" size="sm" class="mt-3" onclick={retrySubmission}>
-              Retry submission
+              {nextStep === 'submit'
+                ? 'Retry submission'
+                : nextStep === 'wait'
+                  ? 'Check again'
+                  : 'Try again'}
             </Button>
           {/if}
         </div>
