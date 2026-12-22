@@ -9,8 +9,9 @@
 
   // The voters API returns most vote types as flat label arrays
   // (`["Yes"]`, `[42]`, `["Alice", "Bob"]`). Likert and Weighted are
-  // per-option and arrive as objects: `{option, optionLabel, value}`.
-  // Render them as `<label>: <value>` so the row shows the per-option
+  // per-option and arrive as objects: `{option, optionLabel, value}`;
+  // Yes/No/Abstain entries also carry `valueLabel`. Render them as
+  // `<label>: <value>` so the row shows the per-option
   // detail instead of a row of opaque badges.
   function isStructured(entry) {
     return entry && typeof entry === 'object' && 'value' in entry;
@@ -20,6 +21,9 @@
     const label = entry.optionLabel ?? entry.option ?? '';
     if (voteType === 'weighted') {
       return `${label} · ${entry.value} pts`;
+    }
+    if (voteType === 'yes-no-abstain') {
+      return `${label}: ${entry.valueLabel ?? entry.value}`;
     }
     return `${label}: ${entry.value}`;
   }

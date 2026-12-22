@@ -4,6 +4,8 @@
   import { optionColor, GROUP_ACCENTS, groupIdentity } from './groupResults.js';
   import { formatPercent, lovelaceToAda, lovelaceToAdaCompact } from '$lib/utils.js';
   import OptionDetails from '$lib/OptionDetails.svelte';
+  import ThresholdVerdict from './ThresholdVerdict.svelte';
+  import { thresholdOptionFor } from './yesNoAbstain.js';
 
   /**
    * Per-group visualization for discrete-choice vote types: `default`,
@@ -371,6 +373,7 @@
             {@const cum = isBudget ? cumulativeCosts[rowIdx] : null}
             {@const abstain = isAbstainRow(row)}
             {@const opt = optionFor(row.id)}
+            {@const verdict = abstain ? null : thresholdOptionFor(group.thresholdResult, row.id)}
             <tr class="border-t border-slate-100 align-middle">
               <td class="py-2">
                 <div class="flex items-center gap-2">
@@ -384,6 +387,11 @@
                     <OptionDetails option={opt} {capacityUnits} />
                   {/if}
                 </div>
+                <ThresholdVerdict
+                  entry={verdict}
+                  thresholdResult={group.thresholdResult}
+                  label={row.label}
+                />
               </td>
               {#if isBudget}
                 <td class="px-2 py-2 text-right font-mono tabular-nums">

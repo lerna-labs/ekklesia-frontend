@@ -21,7 +21,12 @@
   import WalletMinimalIcon from '@lucide/svelte/icons/wallet-minimal';
   import { Button } from '$lib/components/ui/button/index.js';
   import { convertTimestamp } from '$lib/utils.js';
-  import { acceptedCredentialsOf, credentialLabel, voterCredentialFromId } from '$lib/utils.js';
+  import {
+    acceptedCredentialsOf,
+    credentialLabel,
+    isNetworkMismatch,
+    voterCredentialFromId,
+  } from '$lib/utils.js';
   import { loggedIn, user, showLogin } from '$stores/sessionManager.js';
   import {
     draftsTree,
@@ -243,6 +248,11 @@
         <div class="inline-flex items-center gap-1 text-emerald-700">
           <ShieldCheck class="h-3 w-3" aria-hidden="true" />
           You are eligible to vote on this ballot
+        </div>
+      {:else if hasTypeMismatch && isNetworkMismatch(acceptedCredentials, voterCredential)}
+        <div class="inline-flex items-center gap-1 text-amber-700">
+          <ShieldAlert class="h-3 w-3" aria-hidden="true" />
+          This ballot is not set up for the network you are connected to
         </div>
       {:else if hasTypeMismatch}
         <div class="inline-flex items-center gap-1 text-amber-700">

@@ -25,14 +25,26 @@ export function convertTimestamp(dateString) {
 
 // Cheap voter-credential classifier from a bech32 userId prefix.
 // Matches the backend's type-level eligibility categories:
-// drep / pool / stake / addr. Returns null for unrecognized prefixes.
+// drep / pool / stake / stake_test / addr. Returns null for unrecognized prefixes.
 export function voterCredentialFromId(userId) {
   const id = String(userId || '').toLowerCase();
   if (id.startsWith('drep')) return 'drep';
   if (id.startsWith('pool')) return 'pool';
+  if (id.startsWith('stake_test')) return 'stake_test';
   if (id.startsWith('stake')) return 'stake';
   if (id.startsWith('addr')) return 'addr';
   return null;
+}
+
+// True when a stake voter is refused only because the list holds the other network's stake prefix.
+export function isNetworkMismatch(accepted, voterCredential) {
+  const other = { stake: 'stake_test', stake_test: 'stake' }[voterCredential];
+  return (
+    !!other &&
+    Array.isArray(accepted) &&
+    !accepted.includes(voterCredential) &&
+    accepted.includes(other)
+  );
 }
 
 // Canonical display labels for the credential kinds.
@@ -40,6 +52,7 @@ const CREDENTIAL_LABELS = {
   drep: 'DRep',
   pool: 'SPO',
   stake: 'Stakeholder',
+  stake_test: 'Stakeholder',
   addr: 'Payment address',
 };
 
