@@ -28,7 +28,7 @@
   import { releaseThenRefresh } from '$lib/releasePackage.js';
   import { ERROR_CODES } from '$lib/voteSchema.js';
   import { loadSignerPreference, saveSignerPreference } from '$lib/signerPreferences.js';
-  import ConfirmationModal from '$lib/ConfirmationModal.svelte';
+  import { showVoteReceipt } from '$lib/voteReceipt.js';
 
   /**
    * @type {{
@@ -68,12 +68,6 @@
   let pkg = $state(null);
   /** @type {string|null} */ let merkleRoot = $state(null);
   /** @type {any} */ let multisigState = $state(null);
-
-  // Confirmation state
-  let confirmationOpen = $state(false);
-  /** @type {string|undefined} */ let hydraTxId = $state(undefined);
-  /** @type {string|undefined} */ let ipfsCid = $state(undefined);
-  /** @type {string|undefined} */ let confirmedAt = $state(undefined);
 
   // Wallet / CardanoSigner shared state. Initial tab follows the voter's
   // remembered signer tool if one is on file so returning voters don't
@@ -315,12 +309,12 @@
   }
 
   function showConfirmed(p) {
-    hydraTxId = p.hydraTxId ?? undefined;
-    ipfsCid = p.ipfsCid ?? undefined;
-    confirmedAt = p.confirmedAt ?? undefined;
+    // Open the receipt in the same step that closes this dialog. If it opens
+    // after this component is destroyed, bits-ui saves the locked body style
+    // as the original and the page stays locked after the receipt is dismissed.
+    showVoteReceipt(ballot._id, p);
     phase = 'confirmed';
     open = false;
-    confirmationOpen = true;
     // Drafts now live in the Hydra head — wipe the local cache for
     // this ballot so the "unsubmitted draft" badge clears and
     // re-drafting on this same ballot starts from an empty slate.
@@ -664,5 +658,3 @@
     </AlertDialog.Footer>
   </AlertDialog.Content>
 </AlertDialog.Root>
-
-<ConfirmationModal bind:open={confirmationOpen} {hydraTxId} {ipfsCid} {confirmedAt} />
