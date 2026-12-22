@@ -1,5 +1,18 @@
 # ekklesia-frontend
 
+## 1.3.0
+
+### Minor Changes
+
+- 7423b37: Add the `yes-no-abstain` vote method: voters answer Yes, No or Abstain on each option, may skip options, and may still abstain on the whole question. Results show each option's Yes and No shares with Yes, No and Abstain amounts in voters and voting power. Results for `yes-no-abstain`, `binary` and `single-choice` questions that carry a threshold also show whether each option reached it.
+
+### Patch Changes
+
+- e049210: A voter whose stake address is the other network's form of the prefix a ballot lists now sees that the ballot is not set up for this network, instead of a message that their credential type is not accepted. The vote form stays locked.
+- 5aae198: Correct `API_ENDPOINTS.md`, which listed an `endpoint` field in the Hydra ballot sub-object that the backend no longer returns, and `RELEASE_ARTIFACT.md`, which said preprod builds are not packaged and that the publish workflow was not yet written.
+- bf2b9ea: Update the `cross-spawn` development dependency from 7.0.6 to 7.1.2, closing GHSA-ghv9-86vm-4v8m, and `ws` from 8.22.0 to 8.23.1, closing GHSA-37g9-w4hg-h9qr. Both stay within their parents' declared ranges, so no ranges or overrides changed.
+- 697a936: Treat `stake_test1...` voters as eligible on ballots that list `stake_test`, and `stake1...` voters on ballots that list `stake`, matching the exact prefix Hydra checks. Both prefixes show as "Stakeholder".
+
 ## 1.2.0
 
 ### Minor Changes
