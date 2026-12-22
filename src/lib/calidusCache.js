@@ -59,3 +59,26 @@ export function clearCalidusID(userId) {
     // ignore
   }
 }
+
+// The DRep ID hex that BrokerVoteFlow signs with, also returned only at login.
+const DREP_PREFIX = 'ekklesia-drepidhex-';
+
+export function saveDrepIdHex(userId, drepIdHex) {
+  if (typeof localStorage === 'undefined') return;
+  if (!userId || !drepIdHex) return;
+  try {
+    localStorage.setItem(DREP_PREFIX + userId, drepIdHex);
+  } catch {
+    // quota errors are non-fatal, the next login stores it again
+  }
+}
+
+export function loadDrepIdHex(userId) {
+  if (typeof localStorage === 'undefined') return null;
+  if (!userId) return null;
+  try {
+    return localStorage.getItem(DREP_PREFIX + userId) || null;
+  } catch {
+    return null;
+  }
+}

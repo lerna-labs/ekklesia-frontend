@@ -42,6 +42,7 @@ export async function load({ fetch, params }) {
   if (ann) {
     proposal.voterVote = ann.voterVote;
     proposal.voterVoteStatus = ann.voterVoteStatus;
+    proposal.failedDraft = ann.failedDraft;
   }
 
   // Build prev/next sibling links from the ballot's full proposal list.

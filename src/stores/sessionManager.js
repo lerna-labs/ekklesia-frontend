@@ -1,7 +1,6 @@
 import { goto, invalidateAll } from '$app/navigation';
 import { error } from '@sveltejs/kit';
-import { writable, get } from 'svelte/store';
-import Cookies from 'js-cookie';
+import { writable } from 'svelte/store';
 
 // The API is served on the page's own origin under `/api`.
 const API_BASE = '/api';
@@ -16,7 +15,6 @@ export const showLogin = writable(false);
 // so that after a successful login we can `goto()` the originally requested URL.
 export const redirectAfterLogin = writable(null);
 export const user = writable(null);
-export const jwt = writable(null);
 
 export const DEFAULT_WALLET_SIGNER = {
   userTypes: ['drep', 'stake', 'pool'],
@@ -36,46 +34,10 @@ export const config = writable({
   walletSigner: { ...DEFAULT_WALLET_SIGNER },
 });
 
-// Set JWT in cookie only. localStorage is intentionally NOT used: it would
-// be readable by any JS in the page origin, turning any future XSS into a
-// session-exfil vector. The cookie carries auth on every fetch via
-// `credentials: 'include'`.
-export function setJWT(token, expiresIn) {
-  if (typeof document !== 'undefined') {
-    const isDev = import.meta.env.DEV;
-    const isSecureContext = window.location.protocol === 'https:';
-
-    const cookieOptions = {
-      expires: new Date(expiresIn),
-      path: '/',
-      secure: !isDev || isSecureContext,
-      sameSite: isDev ? 'lax' : 'strict',
-    };
-
-    Cookies.set('token', token, cookieOptions);
-  }
-
-  jwt.set(token);
-}
-
-// Get JWT from cookie.
-export function getJWT() {
-  const cookieToken = Cookies.get('token');
-  const token = cookieToken ? decodeURIComponent(cookieToken) : null;
-  jwt.set(token);
-  return token;
-}
-
 async function apiFetch(base, fetch, url, options = {}) {
   try {
-    const token = get(jwt) || getJWT();
-
     const headers = new Headers(options.headers || {});
     headers.set('Content-Type', 'application/json');
-
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
 
     const response = await fetch(base + url, {
       ...options,
@@ -112,10 +74,8 @@ async function apiFetch(base, fetch, url, options = {}) {
 // where "not authorized" should just mean "skip this side request."
 async function apiTryFetch(base, fetchFn, url, options = {}) {
   try {
-    const token = get(jwt) || getJWT();
     const headers = new Headers(options.headers || {});
     headers.set('Content-Type', 'application/json');
-    if (token) headers.set('Authorization', `Bearer ${token}`);
     return await fetchFn(base + url, {
       ...options,
       headers,
@@ -143,7 +103,6 @@ export const logout = async () => {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${get(jwt) || getJWT()}`,
       },
       credentials: 'include',
     });
@@ -155,27 +114,12 @@ export const logout = async () => {
     // Continue with client-side logout even if server request fails
     console.error('Error during server logout:', error);
   } finally {
-    // Determine environment and protocol (same as in setJWT)
-    const isDev = import.meta.env.DEV;
-    const isSecureContext = typeof window !== 'undefined' && window.location.protocol === 'https:';
-
-    // Configure cookie removal with the same options used when setting
-    const cookieOptions = {
-      path: '/',
-      secure: !isDev || isSecureContext,
-      sameSite: isDev ? 'lax' : 'strict',
-    };
-
-    // Clear cookie with matching options
-    Cookies.remove('token', cookieOptions);
-
     // Clear localStorage if present
     if (typeof window !== 'undefined') {
       localStorage.removeItem('token');
     }
 
     // Clear the session
-    jwt.set(null);
     loggedIn.set(false);
     user.set(null);
 

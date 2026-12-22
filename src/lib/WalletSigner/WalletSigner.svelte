@@ -1,17 +1,10 @@
 <script>
   import { Label } from '$lib/components/ui/label/index.js';
   import { Switch } from '$lib/components/ui/switch/index.js';
-  import {
-    config,
-    loggedIn,
-    user,
-    setJWT,
-    showLogin,
-    redirectAfterLogin,
-  } from '$stores/sessionManager.js';
+  import { config, loggedIn, user, showLogin, redirectAfterLogin } from '$stores/sessionManager.js';
   import { refreshUserSession, signTypeOptions } from '$lib/config.js';
   import { saveSignerPreference } from '$lib/signerPreferences.js';
-  import { saveCalidusID } from '$lib/calidusCache.js';
+  import { saveCalidusID, saveDrepIdHex } from '$lib/calidusCache.js';
   import { get } from 'svelte/store';
   import Wallet from '$lib/WalletSigner/SignerWallet.svelte';
   import CardanoSigner from '$lib/WalletSigner/SignerCS.svelte';
@@ -117,10 +110,9 @@
     showLogin.set(false);
   }
 
-  // store token
+  // login succeeded; the backend has set the session cookie
   async function storeToken(event) {
-    const { token, expiresIn, walletName, calidusID, drepIdHex } = event.detail;
-    setJWT(token, expiresIn);
+    const { walletName, calidusID, drepIdHex } = event.detail;
     loggedIn.set(true);
     toast.success('Login successful');
     // Merged /dashboard/ + /session/ read so the store picks up
@@ -135,7 +127,8 @@
       saveCalidusID(userData.userId, calidusID);
       userData.calidusID = calidusID;
     }
-    if (drepIdHex) {
+    if (drepIdHex && userData?.userId) {
+      saveDrepIdHex(userData.userId, drepIdHex);
       userData.drepIdHex = drepIdHex;
     }
     user.set(userData);
