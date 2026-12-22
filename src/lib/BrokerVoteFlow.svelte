@@ -6,6 +6,7 @@
   import WalletMinimalIcon from '@lucide/svelte/icons/wallet-minimal';
   import { TriangleAlert } from 'lucide-svelte';
   import { toast } from 'svelte-sonner';
+  import { get } from 'svelte/store';
   import { user } from '$stores/sessionManager.js';
   import { invalidateAll } from '$app/navigation';
 
@@ -336,11 +337,28 @@
     errorMessage = 'Your submission is still being processed. Wait a moment, then check again.';
   }
 
+  // True when the voter who submitted is no longer signed in. The reply then
+  // belongs to nobody here, so only this dialog's spinner is cleared.
+  function voterChanged(voter) {
+    const current = get(user)?.userId;
+    if (current && current === voter) return false;
+    if (phase === 'submitting') {
+      open = false;
+      resetFlow();
+    }
+    return true;
+  }
+
   // A failed request does not say what happened to the package: the vote may
   // have landed and only the response been lost.
-  async function submissionFailed(payload, fallback) {
+  async function submissionFailed(payload, fallback, voter) {
     const id = pkg?.id;
     const current = id ? await readPackage() : null;
+    if (voterChanged(voter)) {
+      // A session that expired mid-submission still gets told.
+      if (!get(user)) toast.error(payload?.body?.message || payload?.message || fallback);
+      return;
+    }
     // The dialog was closed while the status was being read.
     if (pkg?.id !== id) return;
     if (retryAction(current?.status) === 'confirmed') return showConfirmed(current);
@@ -354,19 +372,22 @@
   async function submitWitness(coseSign1Hex, coseKeyHex) {
     if (!pkg || !merkleRoot) return;
     phase = 'submitting';
+    const voter = get(user)?.userId;
 
     let res;
     try {
       res = await postSignature(fetch, ballot._id, pkg.id, toWitness(coseSign1Hex, coseKeyHex));
     } catch (err) {
-      await submissionFailed(err, 'Submission failed');
+      await submissionFailed(err, 'Submission failed', voter);
       return;
     }
 
     if (res?.status === 'error') {
-      await submissionFailed(res, 'Submission failed');
+      await submissionFailed(res, 'Submission failed', voter);
       return;
     }
+
+    if (voterChanged(voter)) return;
 
     if (res?.submitted) {
       // Key-based or last-cosigner multisig — Hydra confirmation lands inline.
@@ -424,8 +445,9 @@
     phase = 'submitting';
     errorCode = null;
     const id = pkg.id;
+    const voter = get(user)?.userId;
     const current = await readPackage();
-    if (pkg?.id !== id) return;
+    if (voterChanged(voter) || pkg?.id !== id) return;
     pkg.status = current?.status ?? null;
 
     switch (retryAction(current?.status)) {
@@ -458,13 +480,14 @@
     try {
       res = await postSubmit(fetch, ballot._id, pkg.id);
     } catch (err) {
-      await submissionFailed(err, 'Retry failed');
+      await submissionFailed(err, 'Retry failed', voter);
       return;
     }
     if (res?.status === 'error') {
-      await submissionFailed(res, 'Retry failed');
+      await submissionFailed(res, 'Retry failed', voter);
       return;
     }
+    if (voterChanged(voter)) return;
     const p = res.package || {};
     if (p.status === 'hydra-confirmed') {
       await showConfirmed(p);
