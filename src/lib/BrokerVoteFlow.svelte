@@ -25,6 +25,7 @@
   } from '$lib/broker.js';
   import { clearBallotDrafts } from '$lib/draftVotes.js';
   import { retryAction } from '$lib/retryPackage.js';
+  import { releaseThenRefresh } from '$lib/releasePackage.js';
   import { ERROR_CODES } from '$lib/voteSchema.js';
   import { loadSignerPreference, saveSignerPreference } from '$lib/signerPreferences.js';
   import ConfirmationModal from '$lib/ConfirmationModal.svelte';
@@ -147,28 +148,30 @@
             : 'Submission failed',
   );
 
+  // A failed package changes what `/mine` reports, so the page data is reloaded.
+  // Read this before `resetFlow()` clears `phase` and `pkg`.
+  function refreshAfterFailure() {
+    return phase === 'failed' && pkg ? invalidateAll : null;
+  }
+
+  // The DELETE for this session's package, or null when there is none to release.
+  function packageRelease() {
+    const candidateId = pkg?.id ?? errorPackageId;
+    if (!candidateId || isCosigner || phase === 'confirmed') return null;
+    return () => deletePackage(fetch, ballot._id, candidateId);
+  }
+
   // Cancel button: if we have our own in-flight (non-cosigner) package,
   // DELETE it server-side so the nonce is released and the
   // "N packages awaiting action" banner doesn't carry a ghost. Cosigner
   // flows close without touching the server (the package belongs to the
   // drafter, not us).
-  // A failed package changes what `/mine` reports, so reload the page data.
-  function refreshAfterFailure() {
-    if (phase === 'failed' && pkg) invalidateAll();
-  }
-
   async function cancel() {
-    refreshAfterFailure();
-    const candidateId = pkg?.id ?? errorPackageId;
-    if (candidateId && !isCosigner && phase !== 'confirmed') {
-      cancelling = true;
-      try {
-        await deletePackage(fetch, ballot._id, candidateId);
-      } catch (err) {
-        console.warn('Cancel → delete failed:', err?.body?.message || err?.message);
-      }
-      cancelling = false;
-    }
+    const refresh = refreshAfterFailure();
+    const release = packageRelease();
+    cancelling = !!release;
+    await releaseThenRefresh(release, refresh);
+    cancelling = false;
     open = false;
     resetFlow();
   }
@@ -487,13 +490,7 @@
     // tell the server to release it so the nonce is recycled and no
     // ghost surfaces on the dashboard banner.
     if (!o) {
-      const candidateId = pkg?.id ?? errorPackageId;
-      if (candidateId && !isCosigner && phase !== 'confirmed') {
-        deletePackage(fetch, ballot._id, candidateId).catch((err) => {
-          console.warn('Dialog-dismiss → delete failed:', err?.body?.message || err?.message);
-        });
-      }
-      refreshAfterFailure();
+      releaseThenRefresh(packageRelease(), refreshAfterFailure());
       resetFlow();
     }
   }}
