@@ -15,12 +15,22 @@
     draftIsAbstaining,
     draftIsCleared,
     isProposalDraftDivergent,
+    entriesEqual,
   } from '$lib/draftVotes.js';
   import { acceptedCredentialsOf, voterCredentialFromId } from '$lib/utils.js';
-  import { CircleCheck, Circle, MinusCircle, ChevronDown, ChevronUp } from 'lucide-svelte';
+  import {
+    CircleAlert,
+    CircleCheck,
+    Circle,
+    MinusCircle,
+    ChevronDown,
+    ChevronUp,
+  } from 'lucide-svelte';
   let { proposal, ballot } = $props();
 
-  // Three-state vote indicator:
+  // Vote indicator:
+  //   red                 — the draft did not go through on the last
+  //                         submission and is not recorded
   //   empty (slate-300)   — voter hasn't touched this proposal
   //   amber               — divergent local draft OR an in-flight
   //                         VotePackage; i.e. a pending intent that
@@ -64,8 +74,14 @@
   const hasSelection = $derived(hasLocalSelection || (!hasLocalDraft && serverHasSelection));
   const isAbstaining = $derived(isLocalAbstaining || (!hasLocalDraft && serverAbstaining));
   const hasDraft = $derived(hasSelection || isAbstaining || isLocalCleared);
-  const isPending = $derived(isDivergent || proposal.voterVoteStatus === 'in-flight');
-  const isConfirmed = $derived(!isPending && proposal.voterVoteStatus === 'confirmed');
+  // A draft changed since the failure is an ordinary pending one.
+  const isFailed = $derived(
+    !!proposal.failedDraft && entriesEqual(localDraft, proposal.failedDraft),
+  );
+  const isPending = $derived(
+    !isFailed && (isDivergent || proposal.voterVoteStatus === 'in-flight'),
+  );
+  const isConfirmed = $derived(!isFailed && !isPending && proposal.voterVoteStatus === 'confirmed');
 
   // Suppress the drafted indicator for voters who can't actually vote
   // on this ballot — a wrong-credential or validation-script failure.
@@ -106,8 +122,14 @@
             class="mt-1 shrink-0"
             class:text-emerald-600={hasDraft && isConfirmed}
             class:text-amber-600={hasDraft && isPending}
-            class:text-slate-300={!hasDraft}
+            class:text-red-600={isFailed}
+            class:text-slate-300={!hasDraft && !isFailed}
             title={(() => {
+              if (isFailed) {
+                return isLocalCleared
+                  ? 'Your last submission did not go through. Your earlier vote on this proposal still counts.'
+                  : 'Your last submission did not go through. This vote is not recorded.';
+              }
               if (isLocalCleared) {
                 return "You've cleared your previously-submitted vote on this proposal — submit to remove it from the on-chain record.";
               }
@@ -123,7 +145,9 @@
                 : 'You have a pending vote on this proposal (not yet submitted)';
             })()}
           >
-            {#if isAbstaining}
+            {#if isFailed}
+              <CircleAlert class="h-5 w-5" aria-label="Not recorded" />
+            {:else if isAbstaining}
               <MinusCircle
                 class="h-5 w-5"
                 aria-label={isConfirmed ? 'Abstention submitted' : 'Abstention pending'}
