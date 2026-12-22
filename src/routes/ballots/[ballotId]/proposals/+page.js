@@ -78,6 +78,7 @@ export async function load({ fetch, params, url }) {
     if (ann) {
       p.voterVote = ann.voterVote;
       p.voterVoteStatus = ann.voterVoteStatus;
+      p.failedDraft = ann.failedDraft;
     }
   }
 
