@@ -1,5 +1,5 @@
 import { api, config, DEFAULT_WALLET_SIGNER } from '$stores/sessionManager.js';
-import { loadCalidusID } from '$lib/calidusCache.js';
+import { loadCalidusID, loadDrepIdHex } from '$lib/calidusCache.js';
 
 /** Cardano network ID for a network name: 1 for mainnet, 0 for anything else. */
 export function networkIdFor(network) {
@@ -101,6 +101,9 @@ export async function refreshUserSession(fetch) {
       const cached = loadCalidusID(id);
       if (cached) merged.calidusID = cached;
     }
+    // Likewise the DRep signing ID, which only the login response carries.
+    const drepIdHex = loadDrepIdHex(id);
+    if (drepIdHex) merged.drepIdHex = drepIdHex;
   }
 
   return merged;

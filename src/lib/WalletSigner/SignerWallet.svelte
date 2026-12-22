@@ -150,8 +150,6 @@
       dispatch('login', {
         address: connectedWallet.address,
         walletName: connectedWallet.walletName,
-        token: submitResponse.token,
-        expiresIn: submitResponse.expiresIn,
         maxAge: submitResponse.maxAge,
         calidusID: payload?.calidusID,
         drepIdHex: drepIdHex,
