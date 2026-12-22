@@ -7,6 +7,8 @@
   import VersionCheck from '$lib/base/VersionCheck.svelte';
   import Footer from '$lib/base/Footer.svelte';
   import PendingPackagesAlert from '$lib/PendingPackagesAlert.svelte';
+  import ConfirmationModal from '$lib/ConfirmationModal.svelte';
+  import { voteReceipt, dismissVoteReceipt } from '$lib/voteReceipt.js';
   import { Toaster } from '$lib/components/ui/sonner/index.js';
   import PageHead from '$lib/base/PageHead.svelte';
   import { applyTheme } from '$lib/base/theme.js';
@@ -27,6 +29,12 @@
 
 <Toaster />
 <VersionCheck />
+<ConfirmationModal
+  bind:open={() => $voteReceipt?.open ?? false, (open) => !open && dismissVoteReceipt()}
+  hydraTxId={$voteReceipt?.hydraTxId ?? undefined}
+  ipfsCid={$voteReceipt?.ipfsCid ?? undefined}
+  confirmedAt={$voteReceipt?.confirmedAt ?? undefined}
+/>
 
 <div class="flex min-h-screen flex-col">
   {#if NETWORK_ID == 0}
