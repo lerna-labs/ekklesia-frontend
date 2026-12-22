@@ -94,8 +94,6 @@
       if (mode === 'login') {
         dispatch('login', {
           address: signerAddress,
-          token: submitResponse.token,
-          expiresIn: submitResponse.expiresIn,
           maxAge: submitResponse.maxAge,
           // Same workaround as SignerWallet: `receivedPayload.calidusID`
           // is only on the POST /session response, so capture it here
