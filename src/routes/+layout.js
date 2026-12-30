@@ -1,4 +1,4 @@
-import { loggedIn, user, getJWT } from '$stores/sessionManager.js';
+import { api, loggedIn, user } from '$stores/sessionManager.js';
 import { loadFrontendConfig, refreshUserSession } from '$lib/config.js';
 import { hydrateDrafts } from '$lib/draftVotes.js';
 export const csr = true; // Client-side rendering only
@@ -29,9 +29,13 @@ export async function load({ fetch }) {
   // Failures are non-fatal; defaults stay in place.
   await loadFrontendConfig(fetch);
 
-  // TOKEN CHECKS
-  const jwt = getJWT();
-  if (jwt) {
+  // The session cookie is httpOnly, so only the backend can say whether there is one.
+  // `tryFetch`, because `api.fetch` logs out on 401 and logout re-runs this load.
+  const probe = await api.tryFetch(fetch, '/session/');
+  if (probe?.status === 401) {
+    loggedIn.set(false);
+    user.set(null);
+  } else if (probe?.ok) {
     try {
       const sessionData = await refreshUserSession(fetch);
       if (sessionData?.userId) {
@@ -40,12 +44,9 @@ export async function load({ fetch }) {
         // Seed the local draft-vote stores from localStorage now that we
         // know who the user is (drafts are namespaced by userId).
         hydrateDrafts();
-      } else {
-        loggedIn.set(false);
       }
     } catch (error) {
-      console.error('Error validating token:', error);
-      loggedIn.set(false);
+      console.error('Error restoring session:', error);
     }
   }
 

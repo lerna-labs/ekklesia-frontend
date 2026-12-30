@@ -14,6 +14,7 @@
   import BallotProvenance from '$lib/BallotProvenance.svelte';
   import AuditMyVote from '$lib/AuditMyVote.svelte';
   import BallotEligibilityBanner from '$lib/BallotEligibilityBanner.svelte';
+  import FailedSubmissionBanner from '$lib/FailedSubmissionBanner.svelte';
   import BrokerVoteFlow from '$lib/BrokerVoteFlow.svelte';
   import { Switch } from '$lib/components/ui/switch/index.js';
   import { Label } from '$lib/components/ui/label/index.js';
@@ -288,6 +289,7 @@
 </div>
 
 <BallotEligibilityBanner {ballot} />
+<FailedSubmissionBanner {ballot} mine={data.mine} />
 <BallotCosignerPrompt {ballot} />
 <BallotProvenance {ballot} />
 <AuditMyVote {ballot} />

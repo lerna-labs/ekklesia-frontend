@@ -1,5 +1,5 @@
 import { api } from '$stores/sessionManager.js';
-import { ballotDraftsForBroker } from '$lib/draftVotes.js';
+import { ballotDraftsForBroker, failedSubmission } from '$lib/draftVotes.js';
 
 // Convert a CIP-30 signData `signature` string (COSE_Sign1 hex) and `key`
 // (COSE key hex) into the witness shape the backend broker expects.
@@ -147,6 +147,10 @@ export async function loadMyBallotVotes(fetch, ballotId) {
  *
  * Values that are null or shaped like neither branch are skipped so a
  * stale/unfilled map entry doesn't light up the indicator.
+ *
+ * A failed package is neither in-flight nor confirmed. Where it is the latest
+ * package, each proposal it would have changed carries `failedDraft`, the draft
+ * entry that did not reach the voting head.
  */
 export function mineToProposalAnnotations(mine) {
   const out = {};
@@ -162,11 +166,15 @@ export function mineToProposalAnnotations(mine) {
   // inFlight is ordered nonce-desc by the backend; the first entry
   // covering a proposal wins.
   for (const pkg of mine.inFlight || []) {
+    if (pkg.status === 'failed') continue;
     for (const [pid, v] of Object.entries(pkg.votes || {})) {
       if (!isValid(v)) continue;
       if (out[pid]?.voterVoteStatus === 'in-flight') continue;
       out[pid] = { voterVote: v, voterVoteStatus: 'in-flight' };
     }
+  }
+  for (const [pid, entry] of Object.entries(failedSubmission(mine)?.changes ?? {})) {
+    out[pid] = { ...out[pid], failedDraft: entry };
   }
   return out;
 }

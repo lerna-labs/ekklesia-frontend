@@ -7,6 +7,7 @@
   import ProposalModuleLink from '$lib/ProposalModuleLink.svelte';
   import BallotDetails from '$lib/BallotDetails.svelte';
   import BallotEligibilityBanner from '$lib/BallotEligibilityBanner.svelte';
+  import FailedSubmissionBanner from '$lib/FailedSubmissionBanner.svelte';
   import Button from '$lib/components/ui/button/button.svelte';
   import Markdown from '$lib/base/Markdown.svelte';
   import { ChevronLeft, ChevronRight } from 'lucide-svelte';
@@ -43,6 +44,7 @@
 </section>
 
 <BallotEligibilityBanner {ballot} />
+<FailedSubmissionBanner {ballot} mine={data.mine} proposalsHref={basePath} />
 
 {#if data.prev || data.next}
   <nav

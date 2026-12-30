@@ -12,8 +12,8 @@ the v1 broker surface instead.
   `/v0` or `/v1`). The Vite dev server proxies it to the backend.
 - **Wrapper**: `src/stores/sessionManager.js` exports `api.fetch(fetch,
 path, opts)` (prepends `/v0`) and `api.v1.fetch(fetch, path, opts)`
-  (prepends `/v1`). Both attach the JWT Bearer header, send
-  `credentials: 'include'`, and auto-logout on 401.
+  (prepends `/v1`). Both send `credentials: 'include'`, so the httpOnly
+  session cookie authenticates the request, and auto-logout on 401.
 
 ---
 

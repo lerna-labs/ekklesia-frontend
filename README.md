@@ -150,7 +150,7 @@ Wallet integration is handled in `src/lib/WalletSigner/` components.
 
 ### Authentication
 
-Authentication is managed via JWT tokens stored in cookies and localStorage. Session management is handled in `src/stores/sessionManager.js`.
+Authentication uses a session that the backend holds in an httpOnly cookie; page scripts do not store the token. Session state is managed in `src/stores/sessionManager.js`.
 
 ### Routing
 

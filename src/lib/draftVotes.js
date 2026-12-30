@@ -43,6 +43,8 @@ import { toWireSelection } from '$lib/voteSchema.js';
 
 const STORAGE_PREFIX = 'ekklesia-drafts-';
 const SUBMITTED_PREFIX = 'ekklesia-submitted-';
+// `{ [ballotId]: packageId }` of the failed package already copied into drafts.
+const FAILED_PREFIX = 'ekklesia-failed-';
 
 // Local edit cache. Mutated by the vote forms; cleared on broker confirmation.
 export const draftsTree = writable({});
@@ -106,7 +108,7 @@ function sanitize(tree) {
   return { tree: clean, dirty };
 }
 
-function entriesEqual(a, b) {
+export function entriesEqual(a, b) {
   if (a == null && b == null) return true;
   if (a == null || b == null) return false;
   return JSON.stringify(a) === JSON.stringify(b);
@@ -354,10 +356,56 @@ function voterVoteToDraftEntry(v) {
 }
 
 /**
+ * The voter's latest package when it failed, as the draft entries that differ
+ * from the confirmed vote (`cleared` for a confirmed vote it removed). Null when
+ * a newer package exists or nothing differs. A failed package keeps its place in
+ * `/mine` until a later one is confirmed, and its nonce is reused, so ties on
+ * nonce are broken by creation time.
+ *
+ * @returns {{ packageId: string, changes: Record<string, any> } | null}
+ */
+export function failedSubmission(mine) {
+  const newestFirst = (a, b) =>
+    b.nonce - a.nonce || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
+  const latest = [...(mine?.inFlight ?? [])].sort(newestFirst)[0];
+  if (latest?.status !== 'failed') return null;
+
+  const confirmed = mine.confirmed?.votes ?? {};
+  const votes = latest.votes ?? {};
+  const changes = {};
+  for (const pid of new Set([...Object.keys(confirmed), ...Object.keys(votes)])) {
+    const entry = voterVoteToDraftEntry(votes[pid]);
+    if (entriesEqual(entry, voterVoteToDraftEntry(confirmed[pid]))) continue;
+    changes[pid] = entry ?? { kind: 'cleared' };
+  }
+  return Object.keys(changes).length > 0 ? { packageId: latest.packageId, changes } : null;
+}
+
+/**
+ * The changes of a failed package that have not been copied into drafts yet.
+ * Each package is copied once, so a later Clear or Discard is not undone on the
+ * next page load.
+ */
+function takeFailedChanges(ballotId, mine) {
+  const failed = failedSubmission(mine);
+  const userId = get(user)?.userId;
+  if (!failed || !userId || typeof localStorage === 'undefined') return {};
+  try {
+    const key = FAILED_PREFIX + userId;
+    const seen = JSON.parse(localStorage.getItem(key) || '{}');
+    if (seen[ballotId] === failed.packageId) return {};
+    localStorage.setItem(key, JSON.stringify({ ...seen, [ballotId]: failed.packageId }));
+  } catch {
+    // unreadable marker or full quota: copy the changes anyway
+  }
+  return failed.changes;
+}
+
+/**
  * Build a `{ proposalId: draftEntry }` map from a `/mine` payload. Uses the
  * same in-flight > confirmed priority `mineToProposalAnnotations` applies so
  * the indicator and the baseline agree on which selection counts as "the
- * voter's most recent server-side state".
+ * voter's most recent server-side state". Failed packages are not part of it.
  */
 function buildSubmittedFromMine(mine) {
   const out = {};
@@ -369,6 +417,7 @@ function buildSubmittedFromMine(mine) {
     }
   }
   for (const pkg of mine.inFlight || []) {
+    if (pkg.status === 'failed') continue;
     for (const [pid, v] of Object.entries(pkg.votes || {})) {
       const entry = voterVoteToDraftEntry(v);
       if (entry) out[pid] = entry;
@@ -389,6 +438,9 @@ function buildSubmittedFromMine(mine) {
  *
  * Existing local drafts are preserved (an in-progress edit always wins over
  * the server-side baseline).
+ *
+ * The votes of a failed package become unsubmitted drafts. They replace a draft
+ * only where it is still the untouched copy of the previous baseline.
  */
 export function seedBallotFromMine(ballotId, mine) {
   if (!ballotId) return;
@@ -407,11 +459,14 @@ export function seedBallotFromMine(ballotId, mine) {
     writeAllSubmitted(sub);
   }
 
+  const failed = takeFailedChanges(ballotId, mine);
   const drafts = readAll();
   const existing = drafts[ballotId] ?? {};
   let dirty = false;
-  for (const [pid, entry] of Object.entries(baseline)) {
-    if (existing[pid] != null) continue;
+  for (const [pid, entry] of Object.entries({ ...baseline, ...failed })) {
+    const current = existing[pid];
+    if (current != null && !(failed[pid] && entriesEqual(current, priorSub[pid]))) continue;
+    if (entriesEqual(current, entry)) continue;
     if (!drafts[ballotId]) drafts[ballotId] = {};
     drafts[ballotId][pid] = entry;
     dirty = true;
