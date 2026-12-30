@@ -1,13 +1,13 @@
 <script>
-  import { onMount } from 'svelte';
   import * as Card from '$lib/components/ui/card/index.js';
   import { Button } from '$lib/components/ui/button/index.js';
   import { Copy, ExternalLink, ShieldCheck } from 'lucide-svelte';
   import { toast } from 'svelte-sonner';
-  import { loggedIn } from '$stores/sessionManager.js';
+  import { loggedIn, user } from '$stores/sessionManager.js';
   import { config } from '$stores/sessionManager.js';
   import { convertTimestamp } from '$lib/utils.js';
   import { listPackages } from '$lib/broker.js';
+  import { confirmationCounts } from '$lib/voteReceipt.js';
 
   /**
    * "Audit my vote": for the current signed-in user, look up the confirmed
@@ -25,10 +25,17 @@
    */
   let { ballot } = $props();
 
-  /** @type {any[]} */ let confirmedPackages = $state([]);
-  let checked = $state(false);
+  // Whose packages on which ballot to show, or null for nobody's.
+  const owner = $derived(
+    ballot?.source === 'hydra' && $loggedIn && $user?.userId
+      ? `${ballot._id}|${$user.userId}`
+      : null,
+  );
+  // Changes when a vote on this ballot is confirmed, so the lookup runs again.
+  const confirmation = $derived($confirmationCounts[ballot?._id] ?? 0);
 
-  const enabled = $derived(ballot?.source === 'hydra' && $loggedIn);
+  let loaded = $state({ owner: null, packages: [] });
+  const confirmedPackages = $derived(owner && loaded.owner === owner ? loaded.packages : []);
 
   async function copy(text, label) {
     try {
@@ -39,22 +46,26 @@
     }
   }
 
-  onMount(async () => {
-    if (!enabled) {
-      checked = true;
-      return;
-    }
-    try {
-      const rows = await listPackages(fetch, ballot._id, { includeTerminal: true, limit: 50 });
-      confirmedPackages = rows.filter((p) => p.status === 'hydra-confirmed');
-    } catch (err) {
-      console.warn('Audit-my-vote lookup failed:', err?.body?.message || err?.message);
-    }
-    checked = true;
+  $effect(() => {
+    const requested = owner;
+    void confirmation;
+    if (!requested) return;
+    let superseded = false;
+    const ballotId = requested.split('|')[0];
+    listPackages(fetch, ballotId, { includeTerminal: true, limit: 50 })
+      .then((rows) => {
+        if (superseded) return;
+        const packages = rows.filter((p) => p.status === 'hydra-confirmed');
+        loaded = { owner: requested, packages };
+      })
+      .catch((err) => {
+        console.warn('Audit-my-vote lookup failed:', err?.body?.message || err?.message);
+      });
+    return () => (superseded = true);
   });
 </script>
 
-{#if checked && confirmedPackages.length > 0}
+{#if confirmedPackages.length > 0}
   <Card.Root class="mt-4">
     <Card.Header class="pb-3">
       <Card.Title class="flex items-center gap-2 text-base">
